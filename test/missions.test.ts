@@ -84,7 +84,7 @@ describe('missions', () => {
     }
   });
   it('issue every tool by the end of the first chapter', () => {
-    expect(kitFor(MISSIONS[4], () => undefined).tools).toHaveLength(6);
+    expect(kitFor(MISSIONS[4], () => undefined).tools).toHaveLength(11);
   });
 });
 
