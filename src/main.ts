@@ -3,28 +3,36 @@ import '@fontsource/saira-semi-condensed/latin-700.css';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
 import './style.css';
-import { MATERIALS, MATERIAL_NAMES, type MaterialName } from './sim/materials';
-import { MAX_RADIUS, PARTICLES_PER_CELL, radiusOf, rasterise, scoreOf, type Design, type Quality } from './sim/board';
-import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
+import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
+import { checkDrawing } from './draw/checks';
+import { Editor } from './draw/editor';
+import { spreadSparks } from './draw/strokes';
 import { PRESETS } from './presets';
 import { explain } from './report';
+import { Session } from './session';
+import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
+import { MATERIALS } from './sim/materials';
+import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
+import { Store } from './store';
 import { Graph } from './ui/graph';
+import { Library } from './ui/library';
+import { Toolbox } from './ui/toolbox';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('board');
 const fireButton = $<HTMLButtonElement>('fire');
 const pauseButton = $<HTMLButtonElement>('pause');
 const checkButton = $<HTMLButtonElement>('check');
+const nameBox = $<HTMLInputElement>('name');
 const graphs = {
   chain: new Graph($('g-chain'), { colour: '#4fd1c5', min: 0, max: 1.5, line: 1 }),
   squeeze: new Graph($('g-squeeze'), { colour: '#c58be8', min: 0, max: 3 }),
   score: new Graph($('g-score'), { colour: '#ffb547', min: 0, max: 20 }),
 };
 
-type Mode = 'design' | 'shot' | 'done' | 'checking' | 'broken';
+type Mode = 'design' | 'shot' | 'done' | 'checking';
 let mode: Mode = 'design';
-let design: Design = structuredClone(PRESETS[0].design);
-let quality: Quality = 'medium';
+let session: Session;
 let sim: Simulator | null = null;
 let context: GPUCanvasContext | null = null;
 let settled: Promise<number> = Promise.resolve(0);
@@ -38,115 +46,110 @@ let lastFrame = 0;
 let dirty = true;
 /** Bumped whenever the board is reloaded, so stale async work can tell. */
 let round = 0;
+/** Set while a change to the drawing has not reached the simulator yet. */
+let waiting = 0;
 
-const rgb = (name: MaterialName) => `rgb(${MATERIALS[name].colour.map((c) => Math.round(c * 255)).join(' ')})`;
+const quality = () => $<HTMLSelectElement>('quality').value as Quality;
+const design = (): Design => ({ name: session.name, seed: session.seed, ...editor.drawing });
+const isEmpty = () => !editor.drawing.cells.some((id) => id);
+
+const editor = new Editor($<HTMLCanvasElement>('draft'), emptyDesign(), {
+  changed: () => { session.save(editor.drawing); drawingChanged(); },
+  settings: () => toolbox.show(),
+  say: (text) => { $('said').textContent = text; },
+});
+const toolbox = new Toolbox(editor);
 
 function setMode(next: Mode) {
   mode = next;
-  const over = radiusOf(design) > MAX_RADIUS;
-  const busy = mode === 'shot' || mode === 'checking' || mode === 'broken';
+  document.body.dataset.mode = mode;
+  const drawing = mode === 'design';
+  editor.setEnabled(drawing);
+  document.querySelector<HTMLElement>('.tools')!.inert = !drawing;
+  document.querySelector<HTMLElement>('.bench')!.inert = !drawing;
   fireButton.textContent = mode === 'shot' ? 'Stop' : mode === 'done' ? 'Back to board' : 'Fire';
-  fireButton.disabled = !sim || mode === 'checking' || mode === 'broken' || (mode === 'design' && (over || !design.layers.length));
   pauseButton.disabled = mode !== 'shot';
   pauseButton.textContent = paused ? 'Resume' : 'Pause';
-  checkButton.disabled = !sim || busy || over || !design.layers.length;
-  $<HTMLSelectElement>('quality').disabled = busy;
-  for (const el of document.querySelectorAll<HTMLInputElement>('.bench button, .layers input, .layers select, #sparks')) el.disabled = busy;
+  $<HTMLSelectElement>('quality').disabled = !drawing;
+  for (const id of ['new', 'designs', 'name']) $<HTMLButtonElement>(id).disabled = mode === 'checking';
+  showDrawing();
+  dirty = true;
 }
 
-function drawBench() {
-  const presets = $('presets');
-  presets.replaceChildren(...PRESETS.map((p) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = p.design.name;
-    b.setAttribute('aria-pressed', String(p.design.name === design.name));
-    b.onclick = () => { design = structuredClone(p.design); drawBench(); reload(); };
-    return b;
-  }));
-  $('note').textContent = PRESETS.find((p) => p.design.name === design.name)?.note ?? 'Your own design.';
-  const list = $('layers');
-  list.replaceChildren(...design.layers.map((layer, i) => {
+/** Everything around the board that depends on what is drawn. */
+function showDrawing() {
+  const empty = isEmpty();
+  fireButton.disabled = !sim || mode === 'checking' || (mode === 'design' && empty);
+  checkButton.disabled = !sim || empty;
+  $<HTMLButtonElement>('undo').disabled = !editor.canUndo;
+  $<HTMLButtonElement>('redo').disabled = !editor.canRedo;
+  $<HTMLButtonElement>('clear').disabled = empty && !editor.drawing.sparks.length;
+  $('start').hidden = !empty;
+  $('checks').replaceChildren(...checkDrawing(editor.drawing).map((text) => {
     const li = document.createElement('li');
-    const chip = document.createElement('i');
-    chip.style.background = rgb(layer.material);
-    const pick = document.createElement('select');
-    pick.setAttribute('aria-label', `Ring ${i + 1} material`);
-    for (const name of MATERIAL_NAMES) pick.add(new Option(MATERIALS[name].label, name, false, name === layer.material));
-    pick.title = MATERIALS[layer.material].hint;
-    pick.onchange = () => { layer.material = pick.value as MaterialName; changed(true); };
-    const slide = document.createElement('input');
-    Object.assign(slide, { type: 'range', min: '1', max: '48', value: String(layer.thickness) });
-    slide.setAttribute('aria-label', `Ring ${i + 1} thickness`);
-    const out = document.createElement('output');
-    out.textContent = String(layer.thickness);
-    slide.oninput = () => { layer.thickness = +slide.value; out.textContent = slide.value; changed(false); };
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = '×';
-    remove.setAttribute('aria-label', `Remove ring ${i + 1}`);
-    remove.onclick = () => { design.layers.splice(i, 1); changed(true); };
-    li.append(chip, pick, slide, out, remove);
+    li.textContent = text;
     return li;
   }));
-  $<HTMLSelectElement>('sparks').value = String(design.sparks);
-  $<HTMLSelectElement>('quality').value = quality;
-  drawSize();
 }
 
-function drawSize() {
-  const r = radiusOf(design);
-  $('size').textContent = r > MAX_RADIUS ? `Too wide: ${r} of ${MAX_RADIUS}` : `${r} of ${MAX_RADIUS} from centre to edge`;
-  $('size').classList.toggle('over', r > MAX_RADIUS);
+function showSession() {
+  if (document.activeElement !== nameBox) nameBox.value = session.name;
+  const words = { untouched: '', saving: 'Saving…', saved: 'Saved', failed: 'Not saved: this browser is blocking storage' };
+  $('saved').textContent = words[session.state];
+  $('saved').classList.toggle('failed', session.state === 'failed');
 }
 
-function changed(redraw: boolean) {
-  design.name = 'Custom';
-  if (redraw) drawBench();
-  else {
-    drawSize();
-    $('note').textContent = 'Your own design.';
-    for (const b of $('presets').children) b.setAttribute('aria-pressed', 'false');
-  }
-  reload();
+function drawingChanged() {
+  showDrawing();
+  if (mode !== 'design') return putOnBoard();
+  // Several quick marks need only one new reading.
+  round++;
+  clearTimeout(waiting);
+  waiting = window.setTimeout(putOnBoard, 120);
+  $('rest-note').textContent = sim ? 'Settling…' : '';
 }
 
-let queued = 0;
-function reload() {
-  cancelAnimationFrame(queued);
-  queued = requestAnimationFrame(putOnBoard);
+/** Puts another design on the board. */
+function opened(next: Design) {
+  editor.open(next);
+  $('last').replaceChildren();
+  putOnBoard();
 }
 
-/** Lays the design out at rest and settles its resting chain reading. */
+/** Hands the drawing to the simulator and settles its resting chain reading. */
 function putOnBoard() {
-  if (!sim) return;
+  clearTimeout(waiting);
+  waiting = 0;
   round++;
   const mine = round;
   readings = [];
   paused = false;
   $('report').replaceChildren();
-  sim.load(design, quality);
-  setMode('design');
+  if (mode !== 'design') setMode('design');
+  else showDrawing();
+  if (!sim) return;
+  sim.load(design(), quality());
   dirty = true;
   $('squeeze').textContent = '1.00';
   $('score').textContent = '0.0';
-  $('rest').textContent = 'Settling…';
+  $('rest-note').textContent = 'Settling…';
   settled = sim.chainAtRest();
   settled.then((value) => {
     if (mine !== round || Number.isNaN(value)) return;
     rest = value;
-    $('chain').textContent = value.toFixed(2);
-    $('rest').textContent = value >= 1 ? 'Above 1 at rest: it will start early.' : 'At rest. It grows above 1.';
+    $('chain').textContent = $('rest-chain').textContent = value.toFixed(2);
+    $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
   }).catch(broke);
 }
 
 async function fire() {
   if (!sim) return;
+  if (waiting) putOnBoard();
   const mine = round;
   fireButton.disabled = true;
   await settled;
-  if (mine !== round || mode !== 'design') return;
+  if (mine !== round || mode !== 'design' || !sim) return;
   for (const g of Object.values(graphs)) g.start();
   sim.fire();
   readings = [];
@@ -155,18 +158,17 @@ async function fire() {
   setMode('shot');
 }
 
+const paragraph = (text: string) => Object.assign(document.createElement('p'), { textContent: text });
+
 function finish() {
   if (!sim) return;
   const shot = sim.summarise(readings);
-  const { verdict, why, tip } = explain(design, rasterise(design), rest, shot);
+  const { verdict, why, tip } = explain(boardOf(editor.drawing), rest, shot);
   const h = document.createElement('h3');
   h.textContent = `${verdict}. Score ${shot.score.toFixed(1)}`;
-  const parts = [why, `Try this: ${tip}`].map((text) => {
-    const p = document.createElement('p');
-    p.textContent = text;
-    return p;
-  });
-  $('report').replaceChildren(h, ...parts);
+  $('report').replaceChildren(h, paragraph(why), paragraph(`Try this: ${tip}`));
+  $('last').replaceChildren(paragraph(`Last shot scored ${shot.score.toFixed(1)}. ${tip}`));
+  session.addShot(Date.now(), shot.score, editor.drawing);
   setMode('done');
 }
 
@@ -178,7 +180,7 @@ async function collect() {
     const p = await sim.progress(readings.length);
     if (!p || mine !== round || mode !== 'shot') return;
     readings.push(...p.rows);
-    const score = (r: Reading) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality]);
+    const score = (r: Reading) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]);
     graphs.chain.add(p.rows.map((r) => [r.time, r.chain]));
     graphs.squeeze.add(p.rows.map((r) => [r.time, r.squeeze]));
     graphs.score.add(p.rows.map((r) => [r.time, score(r)]));
@@ -196,7 +198,7 @@ async function collect() {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (!sim || !context || mode === 'broken' || mode === 'checking') return;
+  if (!sim || mode === 'checking') return;
   // Speed only changes how many steps run per second. It never changes a step.
   const elapsed = Math.min(now - lastFrame, 100) / 1000;
   lastFrame = now;
@@ -212,6 +214,7 @@ function frame(now: number) {
       dirty = true;
     }
   }
+  if (!context) return;
   const ratio = Math.min(devicePixelRatio || 1, 2);
   const size = Math.min(Math.round(canvas.clientWidth * ratio), sim.device.limits.maxTextureDimension2D);
   if (size > 0 && canvas.width !== size) { canvas.width = size; canvas.height = size; dirty = true; }
@@ -219,8 +222,9 @@ function frame(now: number) {
   dirty = false;
   const level = readings.length ? readings[readings.length - 1].level : -26;
   const haze = $<HTMLInputElement>('haze').checked ? 0.3 + 0.5 * Math.max(0, Math.min(1, (level + 26) / 26)) : 0;
-  const zoom = 1.28;
-  sim.draw(context.getCurrentTexture().createView(), $<HTMLSelectElement>('view').value as ViewMode, zoom, haze, $<HTMLInputElement>('soft').checked ? 0.55 : 1);
+  // While drawing, the drawing board lies on top and only the haze shows through from here.
+  sim.draw(context.getCurrentTexture().createView(), $<HTMLSelectElement>('view').value as ViewMode, BOARD / VIEW_CELLS,
+    haze, $<HTMLInputElement>('soft').checked ? 0.55 : 1, mode !== 'design');
 }
 
 async function speedCheck() {
@@ -236,7 +240,7 @@ async function speedCheck() {
   try {
     for (let i = 0; i < runs; i++) {
       out.textContent = `Shot ${i + 1} of ${runs}…`;
-      const r = await sim.runToEnd(design, quality);
+      const r = await sim.runToEnd(design(), quality());
       times.push(r.ms);
       scores.add(r.score.toFixed(6));
       prints.add(await sim.fingerprint());
@@ -245,7 +249,7 @@ async function speedCheck() {
     times.sort((a, b) => a - b);
     const middle = (times[4] + times[5]) / 2;
     out.textContent = [
-      `${design.name}, ${quality} detail, ${sim.particleCount.toLocaleString('en')} particles`,
+      `${session.name}, ${quality()} detail, ${sim.particleCount.toLocaleString('en')} particles`,
       `${(middle / 1000).toFixed(2)} s for a typical shot (slowest ${(times[runs - 1] / 1000).toFixed(2)} s)`,
       `${Math.round(steps / (middle / 1000)).toLocaleString('en')} steps a second, and normal speed needs 60`,
       scores.size === 1 && prints.size === 1
@@ -258,61 +262,89 @@ async function speedCheck() {
     broke(error);
     return;
   }
-  mode = 'design';
   putOnBoard();
 }
 
-function broke(error: unknown) {
-  if (mode === 'broken') return;
-  console.error(error);
-  setMode('broken');
+/** Drawing carries on without a graphics device. Only firing needs one. */
+function noDevice(message: string, button: string) {
+  sim = null;
+  context = null;
+  round++;
+  $('rest-note').textContent = '';
+  $('rest-chain').textContent = '0.00';
   const box = $('problem');
   box.hidden = false;
-  box.textContent = 'The graphics device stopped answering. Your design is safe.\n';
   const again = document.createElement('button');
   again.type = 'button';
-  again.textContent = 'Restart the board';
-  again.onclick = () => start();
-  box.append(again);
+  again.textContent = button;
+  again.onclick = () => { again.disabled = true; startSim(); };
+  box.replaceChildren(message, again);
+  setMode('design');
+}
+
+function broke(error: unknown) {
+  if (!sim) return;
+  console.error(error);
+  noDevice('The graphics device stopped answering. Your design is safe.', 'Restart it');
+}
+
+async function startSim() {
+  try {
+    const mine = await Simulator.create();
+    mine.device.lost.then((info) => { if (sim === mine) broke(info.message); });
+    // test/drawing.mjs uses #blind, because headless Chrome cannot show a WebGPU canvas.
+    if (location.hash !== '#blind') context = mine.configure(canvas);
+    sim = mine;
+    $('problem').hidden = true;
+    inFlight = 0;
+    reading = false;
+    putOnBoard();
+  } catch (error) {
+    noDevice(`${error instanceof Error ? error.message : 'The simulation could not start.'} You can still draw. To fire, use a current Chrome, Edge or Safari on a computer, with graphics acceleration turned on.`, 'Try again');
+  }
 }
 
 async function start() {
-  const box = $('problem');
-  try {
-    sim = await Simulator.create();
-    const mine = sim;
-    mine.device.lost.then((info) => { if (sim === mine) broke(info.message); });
-    context = sim.configure(canvas);
-    box.hidden = true;
-    mode = 'design';
-    inFlight = 0;
-    putOnBoard();
-  } catch (error) {
-    sim = null;
-    box.hidden = false;
-    box.textContent = `${error instanceof Error ? error.message : 'The simulation could not start.'}\n\nTry a current version of Chrome, Edge or Safari on a computer, with graphics acceleration turned on.`;
-    setMode('broken');
-  }
+  const store = await Store.open().catch((error) => { console.warn(error); return null; });
+  session = new Session(store, showSession);
+  const library = new Library($<HTMLDialogElement>('library'), session, {
+    open: async (from) => opened('starter' in from ? await session.openNew(from.starter) : await session.openSaved(from.saved)),
+    restore: (file) => {
+      if (mode !== 'design') putOnBoard();
+      const { cells, sparks } = fromFile(file);
+      editor.apply({ cells, sparks });
+    },
+    gone: async () => opened(await session.openNew(PRESETS[0].design)),
+  });
+  opened(await session.restore());
+  $('designs').onclick = () => { library.show().catch(console.error); };
+  $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
+  nameBox.onchange = () => {
+    session.name = nameBox.value.trim().slice(0, MAX_NAME) || 'Untitled';
+    nameBox.value = session.name;
+    session.save(editor.drawing);
+  };
+  // Nothing can be drawn until there is somewhere to save it.
+  document.querySelector('main')!.inert = false;
+  nameBox.onkeydown = (e) => { if (e.key === 'Enter') nameBox.blur(); };
+  await startSim();
+  requestAnimationFrame(frame);
 }
 
 fireButton.onclick = () => {
   if (mode === 'design') fire().catch(broke);
-  else if (mode === 'shot' || mode === 'done') putOnBoard();
+  else putOnBoard();
 };
 pauseButton.onclick = () => { paused = !paused; setMode(mode); };
 checkButton.onclick = () => { speedCheck(); };
-$('add').onclick = () => { design.layers.push({ material: 'foam', thickness: 4 }); changed(true); };
-$<HTMLSelectElement>('sparks').onchange = (e) => { design.sparks = +(e.target as HTMLSelectElement).value; changed(true); };
-$<HTMLSelectElement>('quality').onchange = (e) => { quality = (e.target as HTMLSelectElement).value as Quality; reload(); };
+$('undo').onclick = () => editor.undo();
+$('redo').onclick = () => editor.redo();
+$('clear').onclick = () => { const { cells, sparks } = emptyDesign(); editor.apply({ cells, sparks }); };
+$('spread').onclick = () => editor.apply(spreadSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
+$<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
 $<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// test/gpu.mjs opens the page at #lab and drives the simulator itself. Software
-// graphics in headless Chrome cannot show a WebGPU canvas, so the board stays off there.
-drawBench();
-setMode('design');
-if (location.hash !== '#lab') {
-  start();
-  requestAnimationFrame(frame);
-}
-Object.assign(window, { ringFoundry: { Simulator, PRESETS, TUNING, MATERIALS, current: () => sim } });
+Object.assign(window, { ringFoundry: { Simulator, PRESETS, TUNING, MATERIALS, editor, ringDesign, toFile, fromFile, current: () => sim } });
+// test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
+if (location.hash !== '#lab') start();

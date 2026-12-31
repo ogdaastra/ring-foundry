@@ -1,6 +1,6 @@
 import { packMaterials } from './materials';
 import {
-  FLOATS_PER_PARTICLE, PARTICLES_PER_CELL, buildParticles, rasterise, scoreOf,
+  FLOATS_PER_PARTICLE, PARTICLES_PER_CELL, boardOf, buildParticles, scoreOf,
   type Design, type ParticleSet, type Quality,
 } from './board';
 import * as W from './shaders';
@@ -155,7 +155,7 @@ export class Simulator {
   load(design: Design, quality: Quality) {
     this.generation++;
     this.quality = quality;
-    this.set = buildParticles(rasterise(design), quality, design.seed);
+    this.set = buildParticles(boardOf(design), quality, design.seed);
     if (this.set.count > MAX_PARTICLES) throw new Error(`Design needs ${this.set.count} particles, over the limit.`);
     const q = this.device.queue;
     const zero = (name: string) => q.writeBuffer(this.buf[name], 0, new Uint8Array(this.buf[name].size));
@@ -197,6 +197,7 @@ export class Simulator {
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     const run = (p: Pass, x: number, y = 1) => {
+      if (!x) return; // An empty board has no particles.
       pass.setPipeline(p.pipeline);
       pass.setBindGroup(0, p.group);
       pass.dispatchWorkgroups(x, y);
@@ -289,7 +290,8 @@ export class Simulator {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
-  draw(target: GPUTextureView, mode: ViewMode, zoom: number, haze: number, light = 1) {
+  /** Set `particles` to false to draw the chain haze alone, as a backdrop for the drawing board. */
+  draw(target: GPUTextureView, mode: ViewMode, zoom: number, haze: number, light = 1, particles = true) {
     const modes: Record<ViewMode, number> = { material: 0, heat: 1, squeeze: 2 };
     this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze]));
     const encoder = this.device.createCommandEncoder();
@@ -299,12 +301,12 @@ export class Simulator {
         clearValue: { r: 0.035, g: 0.04, b: 0.045, a: 1 }, loadOp: 'clear', storeOp: 'store',
       }],
     });
-    if (haze > 0) {
+    if (haze > 0 && this.set.coreCount) {
       pass.setPipeline(this.drawHaze.pipeline);
       pass.setBindGroup(0, this.drawHaze.group);
       pass.draw(3);
     }
-    if (this.set.count) {
+    if (particles && this.set.count) {
       pass.setPipeline(this.drawParticles.pipeline);
       pass.setBindGroup(0, this.drawParticles.group);
       pass.draw(4, this.set.count);

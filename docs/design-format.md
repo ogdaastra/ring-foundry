@@ -1,0 +1,62 @@
+# How a design is stored
+
+Saves use this format now. Missions, sandbox and share links should use it too. `toFile` and `fromFile` in `src/design.ts` write and read it.
+
+```json
+{
+  "format": "ring-foundry-design",
+  "version": 1,
+  "name": "Even squeeze",
+  "seed": 1,
+  "cells": "AICBAgEDAGUHAQCX_gE",
+  "sparks": [[2048, 1272]]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `format`, `version` | Always check both. `fromFile` refuses anything it does not know |
+| `name` | Up to 60 characters |
+| `seed` | Whole number that sets the tiny scatter of particles. The same drawing and seed always build the same particles |
+| `cells` | The 256 by 256 board, packed as described below |
+| `sparks` | Up to 64 positions as `[x, y]`, in sixteenths of a cell from the top left corner. Divide by 16 to get cells |
+
+## Cells
+
+The board is read row by row from the top left. Each run of equal cells becomes:
+
+1. one byte for the material id
+2. the length of the run, seven bits a byte with the lowest bits first. Every byte except the last has its top bit set
+
+The bytes are then written as base64url with no padding. The runs must add up to exactly 65,536 cells.
+
+| Id | Material | Id | Material |
+|---|---|---|---|
+| 0 | Empty | 4 | Charge |
+| 1 | Core | 5 | Fuel |
+| 2 | Shell | 6 | Sponge |
+| 3 | Mirror | 7 | Foam |
+
+Material may only sit within 92 cells of the centre. `fromFile` empties any cell outside that.
+
+## Rules for changing it
+
+- Never renumber a material. Add new ones at the end.
+- Any other change needs a new `version`, and `fromFile` must keep reading version 1. A test in `test/drawing.test.ts` fails if the packing changes by accident.
+- Always read designs through `fromFile`. It checks everything, which matters once designs arrive in links.
+
+## Notes for later work
+
+- **Share links:** the starters are 1,100 to 1,640 characters of JSON. Compressed with raw deflate and written as base64url, they come to about 750 to 1,080.
+- **Missions:** a mission can keep its starting board as one of these files. `ringDesign` in `src/design.ts` builds one from a list of rings, as the starters do.
+- **In memory** a design is a `Design`: a `Uint8Array` of cells, spark positions in cells, a name and a seed. Treat it as read-only. Every edit makes a new one, and undo depends on that.
+
+## Where saves live
+
+The browser's IndexedDB, in a database called `ring-foundry`:
+
+| Store | Holds |
+|---|---|
+| `designs` | `{ id, rev, updated, file }`. `rev` goes up with each save. If two tabs edit one design, the later one is saved as a separate design |
+| `shots` | `{ key, design, fired, score, file }`, the last 20 versions fired of each saved design |
+| `settings` | `current`, the id of the open design |

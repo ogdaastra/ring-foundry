@@ -3,45 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ring Foundry: simulation test</title>
-<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game prototype. Stack rings of invented materials around a core, press Fire and watch the particles squeeze and burst, with live graphs and a short report on what went wrong. Dark workshop look with amber readings. Needs WebGPU.">
+<title>Ring Foundry</title>
+<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game prototype. Draw rings, discs and boxes of invented materials around a core, press Fire and watch the particles squeeze and burst, with live graphs and a short report on what went wrong. Free drawing board with mirror, undo and autosave. Dark workshop look with amber readings. Needs WebGPU to fire.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23f27d33' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23b86bdb'/%3E%3C/svg%3E">
 </head>
-<body>
+<body data-mode="design">
 <header>
   <h1>Ring Foundry</h1>
-  <p>Simulation test. The materials and physics are invented.</p>
+  <input id="name" aria-label="Design name" maxlength="60" autocomplete="off" spellcheck="false">
+  <span class="saved" id="saved" role="status"></span>
+  <div class="files">
+    <button type="button" id="new">New</button>
+    <button type="button" id="designs">Designs</button>
+  </div>
+  <p>The materials and physics are invented.</p>
 </header>
-<main>
-  <section class="bench" aria-labelledby="bench-title">
-    <h2 id="bench-title">Design</h2>
-    <div class="presets" id="presets" role="group" aria-label="Ready-made designs"></div>
-    <p class="note" id="note"></p>
-    <h3>Rings, from the centre out</h3>
-    <ol class="layers" id="layers"></ol>
-    <div class="row">
-      <button type="button" id="add">Add ring</button>
-      <span class="size" id="size"></span>
+<main inert>
+  <nav class="tools" aria-label="Drawing tools">
+    <div id="tools" role="group" aria-label="Tool"></div>
+    <div role="group" aria-label="Changes">
+      <button type="button" id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4.5 9H14a5 5 0 0 1 0 10H9"/></svg>Undo</button>
+      <button type="button" id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M19.5 9H10a5 5 0 0 0 0 10h5"/></svg>Redo</button>
+      <button type="button" id="clear" title="Take everything off the board"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Clear</button>
     </div>
-    <div class="row fields">
-      <label>Sparks <select id="sparks"><option>1</option><option>2</option><option>4</option><option>8</option><option>12</option><option>16</option><option>24</option></select></label>
-      <label>Detail <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-    </div>
-  </section>
+  </nav>
 
   <section class="stage" aria-label="Board">
     <div class="screen">
-      <canvas id="board" aria-label="The design seen from above"></canvas>
-      <p class="problem" id="problem" role="alert" hidden></p>
+      <canvas id="board" aria-label="The shot seen from above"></canvas>
+      <canvas id="draft" tabindex="0" role="application" aria-label="Drawing board" aria-describedby="keys"></canvas>
+      <p class="start" id="start" hidden>Drag outward from the centre to draw a ring of core.</p>
+      <p class="hidden" id="said" role="status"></p>
     </div>
+    <p class="problem" id="problem" role="alert" hidden></p>
     <div class="controls">
       <button type="button" class="fire" id="fire" disabled>Fire</button>
       <button type="button" id="pause" disabled>Pause</button>
       <label>Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">Double</option><option value="6">Fast</option></select></label>
       <label>Show <select id="view"><option value="material">Materials</option><option value="heat">Heat</option><option value="squeeze">Squeeze</option></select></label>
+      <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
       <label class="tick"><input type="checkbox" id="haze" checked> Chain haze</label>
       <label class="tick"><input type="checkbox" id="soft"> Softer light</label>
     </div>
+  </section>
+
+  <section class="bench" aria-label="Materials and options">
+    <h2>Material</h2>
+    <div class="palette" id="palette" role="group" aria-label="Material"></div>
+    <p class="note" id="material-note"></p>
+    <h2 id="tool-title"></h2>
+    <p class="note" id="tool-note"></p>
+    <label class="wide" data-for="brush">Width <input type="range" id="size" min="1" max="30"><output id="size-out"></output></label>
+    <div class="row" data-for="spark">
+      <button type="button" id="spread">Space evenly</button>
+      <select id="spread-count" aria-label="Number of sparks"><option>1</option><option>2</option><option>4</option><option>8</option><option>12</option><option selected>16</option><option>24</option><option>32</option></select>
+    </div>
+    <label class="wide" id="mirror-row">Mirror <select id="mirror"><option value="1">Off</option><option value="2">Left and right</option><option value="4">Four ways</option><option value="8">Eight ways</option></select></label>
+    <label class="tick" id="only-row"><input type="checkbox" id="only"> Only fill empty space</label>
+    <div class="rest">
+      <div><span>Chain at rest</span><output id="rest-chain">0.00</output></div>
+      <p id="rest-note"></p>
+      <ul id="checks"></ul>
+    </div>
+    <article class="report" id="last"></article>
+    <details class="check">
+      <summary>Keys</summary>
+      <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
+      <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. The square bracket keys or the mouse wheel change the brush width, M changes the mirror and K keeps marks to empty space.</p>
+    </details>
+    <details class="check">
+      <summary>Speed check</summary>
+      <p>Fires this design ten times without drawing it, then compares the results.</p>
+      <button type="button" id="check">Run speed check</button>
+      <pre id="check-out" aria-live="polite"></pre>
+    </details>
   </section>
 
   <section class="readings" aria-labelledby="readings-title">
@@ -50,14 +85,18 @@
     <div class="dial"><div><span>Core squeeze</span><output id="squeeze">1.00</output></div><canvas id="g-squeeze"></canvas></div>
     <div class="dial"><div><span>Score</span><output id="score">0.0</output></div><canvas id="g-score"></canvas></div>
     <article class="report" id="report" aria-live="polite"></article>
-    <details class="check">
-      <summary>Speed check</summary>
-      <p>Fires this design ten times without drawing it, then compares the results.</p>
-      <button type="button" id="check">Run speed check</button>
-      <pre id="check-out" aria-live="polite"></pre>
-    </details>
   </section>
 </main>
+
+<dialog id="library" aria-labelledby="library-title">
+  <div class="library-head"><h2 id="library-title">Designs</h2><button type="button" class="close">Close</button></div>
+  <h3>Starters</h3>
+  <ul data-list="starters"></ul>
+  <h3>Your designs</h3>
+  <ul data-list="mine"></ul>
+  <h3>Shots from this design</h3>
+  <ul data-list="shots"></ul>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
