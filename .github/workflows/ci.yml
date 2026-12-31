@@ -63,8 +63,8 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: { run: [gpu, hum, campaign 1/8, campaign 2/8, campaign 3/8, campaign 4/8, campaign 5/8, campaign 6/8, campaign 7/8, campaign 8/8] }
-    steps:
+      matrix: { run: [gpu, hum] }
+    steps: &shots
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -76,9 +76,43 @@ jobs:
           key: shots-${{ matrix.run }}-${{ hashFiles('src/**', 'test/**', 'package-lock.json') }}
           restore-keys: shots-${{ matrix.run }}-
       - run: set -- ${{ matrix.run }}; time node "test/$1.mjs" "${@:2}"
+  # The campaign needs eight machines, so first see whether exactly this campaign has passed before.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      passed: ${{ steps.passed.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: key
+        run: key=$(node test/fingerprint.mjs) && echo "key=campaign-passed-$key" >> "$GITHUB_OUTPUT"
+      - id: passed
+        uses: actions/cache/restore@v4
+        with: { path: passed.txt, key: '${{ steps.key.outputs.key }}', lookup-only: true }
+  campaign:
+    needs: plan
+    if: needs.plan.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { run: [campaign 1/8, campaign 2/8, campaign 3/8, campaign 4/8, campaign 5/8, campaign 6/8, campaign 7/8, campaign 8/8] }
+    steps: *shots
+  passed:
+    needs: [plan, campaign]
+    runs-on: ubuntu-latest
+    steps:
+      - run: date > passed.txt
+      - uses: actions/cache/save@v4
+        with: { path: passed.txt, key: '${{ needs.plan.outputs.key }}' }
   publish:
-    if: github.ref == 'refs/heads/main'
-    needs: [check, browser, shots]
+    # The campaign is skipped when it has passed before. Anything that failed still stops this.
+    if: github.ref == 'refs/heads/main' && !failure() && !cancelled() && needs.plan.result == 'success'
+    needs: [check, browser, shots, plan, campaign]
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
