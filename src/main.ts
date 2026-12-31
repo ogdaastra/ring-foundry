@@ -7,6 +7,7 @@ import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
 import { spreadSparks } from './draw/strokes';
+import { events, type Game } from './game';
 import { PRESETS } from './presets';
 import { explain } from './report';
 import { Session } from './session';
@@ -49,12 +50,22 @@ let round = 0;
 /** Set while a change to the drawing has not reached the simulator yet. */
 let waiting = 0;
 
+const { on, tell } = events();
+/** Missions, the sandbox and share links work through this. */
+const game: Game = {
+  on,
+  design: () => design(),
+  show: async (next, keep) => opened(await session.openNew(next, keep)),
+  save: () => session.saveOwn(editor.drawing),
+  leave: async () => opened(await session.restore()),
+};
+
 const quality = () => $<HTMLSelectElement>('quality').value as Quality;
 const design = (): Design => ({ name: session.name, seed: session.seed, ...editor.drawing });
 const isEmpty = () => !editor.drawing.cells.some((id) => id);
 
 const editor = new Editor($<HTMLCanvasElement>('draft'), emptyDesign(), {
-  changed: () => { session.save(editor.drawing); drawingChanged(); },
+  changed: () => { session.save(editor.drawing); drawingChanged(); tell('changed', design()); },
   settings: () => toolbox.show(),
   say: (text) => { $('said').textContent = text; },
 });
@@ -114,6 +125,7 @@ function opened(next: Design) {
   editor.open(next);
   $('last').replaceChildren();
   putOnBoard();
+  tell('opened', design());
 }
 
 /** Hands the drawing to the simulator and settles its resting chain reading. */
@@ -140,6 +152,7 @@ function putOnBoard() {
     $('chain').textContent = $('rest-chain').textContent = value.toFixed(2);
     $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
+    tell('rest', { design: design(), chain: value });
   }).catch(broke);
 }
 
@@ -163,13 +176,15 @@ const paragraph = (text: string) => Object.assign(document.createElement('p'), {
 function finish() {
   if (!sim) return;
   const shot = sim.summarise(readings);
-  const { verdict, why, tip } = explain(boardOf(editor.drawing), rest, shot);
+  const report = explain(boardOf(editor.drawing), rest, shot);
+  const { verdict, why, tip } = report;
   const h = document.createElement('h3');
   h.textContent = `${verdict}. Score ${shot.score.toFixed(1)}`;
   $('report').replaceChildren(h, paragraph(why), paragraph(`Try this: ${tip}`));
   $('last').replaceChildren(paragraph(`Last shot scored ${shot.score.toFixed(1)}. ${tip}`));
   session.addShot(Date.now(), shot.score, editor.drawing);
   setMode('done');
+  tell('shot', { design: design(), rest, result: shot, report });
 }
 
 async function collect() {
@@ -345,6 +360,6 @@ $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
 $<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-Object.assign(window, { ringFoundry: { Simulator, PRESETS, TUNING, MATERIALS, editor, ringDesign, toFile, fromFile, current: () => sim } });
+Object.assign(window, { ringFoundry: { Simulator, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
 if (location.hash !== '#lab') start();

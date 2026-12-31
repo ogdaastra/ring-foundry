@@ -141,6 +141,29 @@ try {
   await page.waitForFunction(() => document.getElementById('name').value === 'Fuel heart');
   await look('heart');
 
+  // What missions and share links build on.
+  const kept = await page.evaluate(async () => {
+    const { game, PRESETS } = window.ringFoundry;
+    window.heard = { files: [] };
+    for (const e of ['opened', 'changed', 'rest', 'shot']) game.on(e, (d) => { window.heard[e] = d; });
+    await game.show({ ...PRESETS[4].design, name: 'Mission board' }, (f) => { window.heard.files.push(f.name); });
+    return window.heard.opened.name;
+  });
+  await drag([[80, 0], [86, 0]]);
+  await page.waitForFunction(() => window.heard.rest?.chain > 1 && window.heard.changed && !document.getElementById('fire').disabled);
+  await page.click('#fire');
+  await page.waitForFunction(() => window.heard.shot, null, { timeout: 60_000 });
+  const heard = await page.evaluate(() => ({ files: window.heard.files, score: window.heard.shot.result.score }));
+  check('a mission board keeps its own changes and reports its shot', kept === 'Mission board' && heard.files.join() === 'Mission board' && heard.score > 1, JSON.stringify(heard));
+  await pick('Designs');
+  await page.waitForSelector('[data-list=mine] li');
+  check('and stays out of the saved designs', !/Mission board/.test(await text('[data-list=mine]')));
+  await pick('Close');
+  await page.evaluate(() => window.ringFoundry.game.save());
+  await pick('Designs');
+  await page.waitForFunction(() => /Mission board/.test(document.querySelector('[data-list=mine]').innerText));
+  check('until the player keeps it', true);
+
   // No graphics device: drawing still works.
   const bare = await context.newPage();
   await bare.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));

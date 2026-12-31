@@ -34,6 +34,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - `src/design.ts` defines a design and how it is stored. [docs/design-format.md](docs/design-format.md) describes the format.
 - `src/draw/` is the drawing board. `strokes.ts` holds the tools as plain functions, `history.ts` is undo, and `editor.ts` handles the mouse, keyboard and canvas.
 - `src/session.ts` and `src/store.ts` save the open design, in the browser's own database.
+- `src/game.ts` is what missions, the sandbox and share links use to show designs and hear about changes and shots.
 - `src/sim/board.ts` turns a design into burn times and particles.
 - `src/sim/shaders.ts` is the simulation itself.
 - `src/sim/sim.ts` runs it and reads the results back.
