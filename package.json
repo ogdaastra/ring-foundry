@@ -15,6 +15,7 @@
     "test:share": "node test/share.mjs",
     "test:effects": "node test/effects.mjs",
     "test:missions": "node test/missions.mjs",
+    "test:campaign": "node test/campaign.mjs",
     "test:console": "node test/console.mjs"
   },
   "devDependencies": {

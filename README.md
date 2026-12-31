@@ -2,7 +2,7 @@
 
 A browser puzzle game about layered rings. You draw materials around a core, set off the charge, and see whether the squeeze arrives evenly enough to start a chain reaction.
 
-It has five missions that teach one idea each, and a sandbox with a free drawing board, undo, autosave and links that share a design.
+It has 26 missions in six chapters, with a story, letters and citations. A new order comes every day, made without a server. There is also a sandbox with a free drawing board, undo, autosave and links that share a design.
 
 **The materials and physics are invented.** Every number is unitless and tuned to make good puzzles. Nothing here describes a real material or device.
 
@@ -23,7 +23,8 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run build` | Types, then one self-contained page in `dist/` |
 | `npm run test:drawing` | Drawing, saving and firing on the real page in Chrome. Build first. Set `SHOTS` to a folder for screenshots |
 | `npm run test:share` | Making and opening share links in Chrome, including broken and hostile ones. Build first |
-| `npm run test:missions` | Plays all five missions in Chrome. Each must fail as it starts, pass with its hint and have a reachable extra goal. Build first. Add mission numbers to play only those |
+| `npm run test:missions` | Plays the first five missions in Chrome with the mouse. Each must fail as it starts, pass with its hint and have a reachable extra goal. It also checks the case file, letters, citations and orders. Build first. Add mission numbers to play only those |
+| `npm run test:campaign` | Fires a solution for every later mission, and for some orders, and judges them with the real goals. Build first. Add mission ids or order numbers to fire only those, or `1/3` for a third of them |
 | `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules, in Chrome. Build first. Add check names to run only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |
@@ -41,7 +42,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - `src/draw/` is the drawing board. `strokes.ts` holds the tools as plain functions, `history.ts` is undo, and `editor.ts` handles the mouse, keyboard and canvas.
 - `src/session.ts` and `src/store.ts` save the open design, in the browser's own database.
 - `src/share/` makes share links and opens them. The whole design sits after the `#`, so no server ever receives it.
-- `src/missions/` holds the missions. `missions.ts` has their text, targets, hints and starting boards, `facts.ts` measures the board and the shot, and `start.ts` is the card on the page. A goal only looks at the drawing and at what the simulation measured. After changing a material, run `npm run test:missions`, because the targets may need to move.
+- `src/missions/` holds the campaign. [docs/missions.md](docs/missions.md) explains it and how to add a mission. After changing a material, run `npm run test:campaign` and `npm run test:missions`, because the targets may need to move.
 - `src/game.ts` is what missions, the sandbox and share links use to show designs and hear about changes and shots.
 - `src/sim/board.ts` turns a design into burn times and particles.
 - `src/sim/shaders.ts` is the simulation itself.

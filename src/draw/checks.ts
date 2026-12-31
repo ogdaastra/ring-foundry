@@ -20,7 +20,8 @@ export function checkDrawing({ cells, sparks }: Drawing): string[] {
   if (!cells.some((id) => id)) return [];
   const out: string[] = [];
   const lantern = cells.includes(MAT.lantern);
-  if (!cells.includes(MAT.core) && !lantern) out.push('There is no core, so nothing can react.');
+  // Bells and lanterns are worth firing on their own.
+  if (!cells.includes(MAT.core) && !lantern && !cells.includes(MAT.bell)) out.push('There is no core, so nothing can react.');
   if (lantern && !cells.includes(MAT.bell)) out.push('There is no bell, so the lantern will stay dark.');
   if (!cells.includes(MAT.charge)) {
     if (!cells.includes(MAT.lode)) out.push('There is no charge, so nothing will push.');

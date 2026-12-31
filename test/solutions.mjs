@@ -2,6 +2,7 @@
  * Draws a design from a short list of moves, inside the page. Lengths are in cells from the centre.
  *   ['ring', material, from, to]          ['disc', material, x, y, radius]
  *   ['box', material, x, y, width, height]      ['into', ...move]  the same, on empty cells only
+ *   ['oval', material]                   the wall of the whispering room
  *   ['sparks', count, distance]           ['spark', x, y]
  */
 export function build(moves) {
@@ -26,7 +27,8 @@ export function build(moves) {
       const x = (i % BOARD) + 0.5 - c;
       const y = Math.floor(i / BOARD) + 0.5 - c;
       const r = Math.hypot(x, y);
-      const hit = kind === 'ring' ? r >= a[1] && r < a[2]
+      const across = Math.hypot(x - 52, y) + Math.hypot(x + 52, y);
+      const hit = kind === 'oval' ? across >= 162 && across < 172 : kind === 'ring' ? r >= a[1] && r < a[2]
         : kind === 'disc' ? Math.hypot(x - a[1], y - a[2]) < a[3]
           : x >= a[1] && x < a[1] + a[3] && y >= a[2] && y < a[2] + a[4];
       if (hit) design.cells[i] = id;
@@ -61,6 +63,12 @@ function discs(x, sparks, ...layers) {
   }
   return moves;
 }
+
+/** A bell with a block of charge behind it, pointing right. */
+const horn = (x, half = 6) => [['box', 'bell', x, -half, 6, 2 * half], ['box', 'charge', x - 12, -half, 12, 2 * half], ['spark', x - 10, 0]];
+const corners = [[-26, -26], [26, -26], [-26, 26], [26, 26]].map(([x, y]) => ['disc', 'lantern', x, y, 4]);
+const homes = (r) => [[-60, 0], [60, 0], [0, -36], [0, 36]].map(([x, y]) => ['disc', 'lode', x, y, r]);
+const room = (bell) => [['oval', 'echo'], ['disc', 'bell', -52, 0, bell], ['box', 'charge', -72, -8, 13, 16], ['disc', 'lantern', 52, 0, 5], ['spark', -70, 0]];
 
 const kane = [['void', 7], ['core', 7], ['mirror', 5], ['shell', 6], ['charge', 45]];
 
@@ -108,6 +116,35 @@ export const SOLUTIONS = {
   race: {
     pass: rings(24, ['core', 10], ['mirror', 5], ['fuel', 6], ['shell', 6], ['charge', 50]),
     extra: rings(24, ['core', 10], ['mirror', 5], ['fuel', 8], ['shell', 6], ['charge', 50]),
+  },
+  lamp: {
+    pass: [['disc', 'lantern', 0, 0, 8], ...horn(-32)],
+    extra: [['disc', 'lantern', 0, 0, 8], ...horn(-24)],
+  },
+  gallery: { pass: room(6), extra: room(5) },
+  lens: {
+    pass: [['disc', 'lantern', 0, 0, 8], ['disc', 'lens', -18, 0, 9], ...horn(-60)],
+    extra: [['disc', 'lantern', 0, 0, 8], ['disc', 'lens', -24, 0, 14], ...horn(-60)],
+  },
+  hush: {
+    pass: rings(16, ['lantern', 8], ['hush', 14], ['bell', 4], ['charge', 24]),
+    extra: rings(16, ['lantern', 8], ['hush', 14], ['bell', 3], ['charge', 14]),
+  },
+  door: {
+    pass: rings(16, ['lantern', 8], ['wax', 5], ['foam', 5], ['bell', 4], ['charge', 24]),
+    extra: rings(16, ['lantern', 8], ['wax', 9], ['foam', 3], ['bell', 4], ['charge', 24]),
+  },
+  clay: {
+    pass: rings(16, ['void', 12], ['clay', 7], ['bell', 3], ['charge', 24]),
+    extra: rings(16, ['void', 12], ['clay', 7], ['bell', 2], ['charge', 24]),
+  },
+  home: {
+    pass: [...homes(8), ['disc', 'bell', 0, 0, 7], ...corners],
+    extra: [...homes(7), ['disc', 'bell', 0, 0, 7], ...corners],
+  },
+  beacon: {
+    pass: rings(16, ['core', 14], ['lantern', 3], ['shell', 6], ['bell', 2], ['charge', 38]),
+    extra: rings(16, ['void', 6], ['core', 12], ['lantern', 3], ['mirror', 3], ['shell', 6], ['bell', 2], ['charge', 45]),
   },
   half: {
     pass: rings(16, ...kane),

@@ -8,7 +8,7 @@ import { CHAPTERS, MISSIONS, chapterOf, isOpen, kitFor, missionById, nextMission
 import { CaseFile } from './casefile';
 import { CITATIONS, type Citation } from './citations';
 import { button, make } from './dom';
-import { SPARK_PRICE, cost, passes, price, rounded, type Facts, type Goal } from './facts';
+import { PRICES, SPARK_PRICE, cost, passes, rounded, type Facts, type Goal } from './facts';
 import type { Mark, Mission } from './kit';
 import { LETTERS } from './letters';
 import { isOrder, orderById, orderRecord } from './orders';
@@ -210,7 +210,7 @@ export async function startMissions(game: Game) {
     const item = (label: string, each: number) => make('li', {}, label, make('output', { textContent: String(each) }));
     const open = prices.open;
     prices.replaceChildren(make('summary', { textContent: `Bill: ${cost(facts.design).toLocaleString('en')} crowns` }),
-      make('ul', {}, ...materials.map((n) => item(MATERIALS[n].label, price(n))), item('Spark', SPARK_PRICE)));
+      make('ul', {}, ...materials.map((n) => item(MATERIALS[n].label, PRICES[n])), item('Spark', SPARK_PRICE)));
     prices.open = open;
   }
 

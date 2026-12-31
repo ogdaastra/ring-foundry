@@ -1,7 +1,7 @@
 import { ringDesign, type Layer } from '../design';
-import { mulberry32 } from '../sim/board';
+import { mulberry32, type Design } from '../sim/board';
 import type { MaterialName } from '../sim/materials';
-import { reach, type Goal } from './facts';
+import { cost, count, reach, weight, type Goal } from './facts';
 import { atMost, calm, costAtMost, restAtMost, score, sparksAtMost, weighsAtMost, without, type Mission } from './kit';
 import { FIRED } from './orders-data';
 
@@ -22,6 +22,9 @@ export interface FiredRow {
   reach: number;
   core: number;
 }
+
+/** The part of a row that is read off the drawing. */
+export const measure = (d: Design) => ({ cost: cost(d), weight: Math.round(weight(d)), reach: Math.round(reach(d)), core: count(d, 'core') });
 
 export const MAX_ORDER = 9999;
 const LEVELS = [{ word: 'An easy one', share: 0.2 }, { word: 'A fair one', share: 0.08 }, { word: 'A hard one', share: 0.02 }];

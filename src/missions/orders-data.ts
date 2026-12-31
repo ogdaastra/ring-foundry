@@ -1,6 +1,6 @@
 import type { FiredRow } from './orders';
 
-/** Designs that were really fired. Made by `node test/orders.mjs --write`; do not edit by hand. */
+/** Designs that were really fired. Made by test/orders.mjs, so do not edit the numbers by hand. */
 export const FIRED: FiredRow[] = [
   { sparks: 16, layers: [['void', 9], ['core', 7], ['mirror', 4], ['shell', 5], ['charge', 34]], rest: 0.86, score: 109.5, cost: 19580, weight: 14598, reach: 59, core: 556 },
   { sparks: 12, layers: [['void', 4], ['core', 8], ['mirror', 5], ['shell', 4], ['charge', 32]], rest: 0.95, score: 67.4, cost: 15636, weight: 11501, reach: 53, core: 396 },

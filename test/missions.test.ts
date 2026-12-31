@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, fromFile, ringDesign, toFile } from '../src/design';
 import { checkDrawing } from '../src/draw/checks';
-import { changedOnRight, corePieces, cost, count, inside, outsideCrate, passes, reach, weight, type Facts, type Goal } from '../src/missions/facts';
+import { changedOnRight, corePieces, cost, count, inside, outsideCrate, passes, weight, type Facts, type Goal } from '../src/missions/facts';
 import { CHAPTERS, MISSIONS, isOpen, kitFor, nextMission, starred } from '../src/missions/campaign';
 import { CITATIONS } from '../src/missions/citations';
 import { LETTERS, arrived } from '../src/missions/letters';
-import { dayKey, order, orderById, orderOfDay, orderRecord } from '../src/missions/orders';
+import { dayKey, measure, order, orderById, orderOfDay, orderRecord } from '../src/missions/orders';
 import { FIRED } from '../src/missions/orders-data';
 import { Progress } from '../src/missions/progress';
 import { BOARD, type Design } from '../src/sim/board';
@@ -52,7 +52,8 @@ describe('missions', () => {
   it('start from boards that survive saving and need no warnings', () => {
     for (const m of MISSIONS) {
       expect(fromFile(JSON.parse(JSON.stringify(toFile(m.start))))).toEqual(m.start);
-      if (m.id !== 'chain') expect(checkDrawing(m.start)).toEqual([]);
+      // Two of them are missing something on purpose, and the warning is part of the hint.
+      if (m.id !== 'chain' && m.id !== 'beacon') expect(checkDrawing(m.start), m.id).toEqual([]);
     }
   });
   it('do not start finished', () => {
@@ -153,9 +154,7 @@ describe('orders', () => {
   it('describe the designs that were fired', () => {
     for (const r of FIRED) {
       const d = ringDesign('x', r.sparks, r.layers);
-      const now = { cost: cost(d), weight: Math.round(weight(d)), core: count(d, 'core') };
-      expect(now, JSON.stringify(r.layers)).toEqual({ cost: r.cost, weight: r.weight, core: r.core });
-      expect(Math.abs(reach(d) - r.reach)).toBeLessThan(1);
+      expect({ ...r, ...measure(d) }, JSON.stringify(r.layers)).toEqual(r);
     }
   });
   it('can always be filled by the design they were built round, and never start filled', () => {

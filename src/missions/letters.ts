@@ -64,7 +64,40 @@ export const LETTERS: Letter[] = [
     ],
   },
   {
-    id: 'quiet', from: 'roke', subject: 'A confession', date: '4 April 1963', chapter: 3,
+    id: 'cold', from: 'lund', subject: 'The door under the Pan', date: '2 October 1961', chapter: 3,
+    text: [
+      'You know the iron door at the bottom of the range stairs, the one with the coats in front of it? I moved the coats.',
+      'It is a cold room, from when this was a salt mine. There are crates in there that nobody has signed for since before the war. Bells that all ring the same note, whichever one you hit. Lamps with no wick that light up when the bells do. A sort of glass that bends sound.',
+      'Anselm came down and stood there for an hour with his hat in his hands. He calls it the hum. He says there is no arithmetic for it, so you had better get your pencil.',
+      'Bring a coat. I know where there are some.',
+    ],
+  },
+  {
+    id: 'inspector', from: 'quill', subject: 'A visitor', date: '20 December 1961', after: 'hush',
+    text: [
+      'An inspector came from the capital to ask how Merrow heard about our bells before the Ministry did. They were very polite. They looked in drawer nine for some time.',
+      'I gave them tea and the piston ring accounts. Edvin has kept piston ring accounts since the day we opened, in case somebody ever asked. They are magnificent. We apparently made a small loss in 1956.',
+      'The inspector has gone home satisfied. I am not. If you know something, you need not tell me. But I would shut the drawer properly, if I were whoever it is.',
+    ],
+  },
+  {
+    id: 'change', from: 'kane', subject: 'Your bells', date: '11 January 1962', chapter: 4,
+    text: [
+      'We have a cold room as well. I think it is the same one. If you walked far enough past your last crate, I believe you would come out behind our boiler.',
+      'So I know what is in the crates at the back, and I will save you some time. The wax is a door. The clay only ever makes up its mind once. The red stone wants to go home. And the lamps are thirsty, so be careful what you stand them next to.',
+      'I used to think your side would find a use for all this before we did. Lately I hope neither of us does. It is the first thing in ten years that I have enjoyed simply looking at.',
+    ],
+  },
+  {
+    id: 'stamp', from: 'wren', subject: 'I steamed it open', date: '15 November 1962', after: 'beacon',
+    text: [
+      'I am not proud of this. Dr. Roke’s chess letter was on my desk to go out, and it was too heavy for a chess letter.',
+      'There was one move in it, knight to f3. There were also four pages of your lantern drawing, traced so carefully that he had copied the coffee ring.',
+      'I sealed it up and I posted it. I have thought about it all week, and I believe I would post it again. I do not know what that makes me. I have put it in the file, since that is what I do with things.',
+    ],
+  },
+  {
+    id: 'quiet', from: 'roke', subject: 'A confession', date: '4 April 1963', chapter: 5,
     text: [
       'Tobias has shown you his list. He is a kind boy, and he left my name off it.',
       'Ysolde and I were students together. In 1954 we each saw that if one side ever got well ahead, it might be tempted to use what it had. So every Thursday I sent her our best drawing, and every Monday she sent me hers. For nine years neither of us has been more than four days in front.',

@@ -46,15 +46,16 @@ export const bestSqueeze = (shot: ShotResult) => shot.readings.reduce((most, r) 
 /** The highest chain reading of the shot. */
 export const bestChain = (shot: ShotResult) => shot.readings.reduce((most, r) => Math.max(most, r.chain), 0);
 
-/** What the comptroller charges, in crowns. A material that is not listed costs `OTHER_PRICE` a cell. */
-export const PRICES: Partial<Record<MaterialName, number>> = { core: 10, shell: 3, mirror: 5, charge: 1, fuel: 12, sponge: 4, foam: 1 };
-export const OTHER_PRICE = 6;
+/** What the comptroller charges for one cell, in crowns. */
+export const PRICES: Record<MaterialName, number> = {
+  core: 10, shell: 3, mirror: 5, charge: 1, fuel: 12, sponge: 4, foam: 1,
+  wax: 2, clay: 2, bell: 8, echo: 6, lens: 7, hush: 3, lantern: 9, lode: 8,
+};
 export const SPARK_PRICE = 40;
-export const price = (name: MaterialName) => PRICES[name] ?? OTHER_PRICE;
 
 export function cost({ cells, sparks }: Design): number {
   const each = [0];
-  for (const name of MATERIAL_NAMES) each[MAT[name]] = price(name);
+  for (const name of MATERIAL_NAMES) each[MAT[name]] = PRICES[name];
   return cells.reduce((n, id) => n + each[id], sparks.length * SPARK_PRICE);
 }
 
@@ -72,6 +73,27 @@ export function reach({ cells, sparks }: Design): number {
   for (const [x, y] of sparks) far = Math.max(far, Math.hypot(x - c, y - c));
   return far;
 }
+
+/** The empty distance between the nearest pieces of two materials. Unknown when either is missing. */
+export function gap({ cells }: Design, a: MaterialName, b: MaterialName): number | undefined {
+  const where = (name: MaterialName) => {
+    const at: number[] = [];
+    cells.forEach((id, i) => { if (id === MAT[name]) at.push(i % BOARD, Math.floor(i / BOARD)); });
+    return at;
+  };
+  const [one, two] = [where(a), where(b)];
+  let least = Infinity;
+  for (let i = 0; i < one.length; i += 2) {
+    for (let j = 0; j < two.length; j += 2) least = Math.min(least, (one[i] - two[j]) ** 2 + (one[i + 1] - two[j + 1]) ** 2);
+  }
+  return least === Infinity ? undefined : Math.sqrt(least) - 1;
+}
+
+/** The highest value of one reading during the shot. */
+export const highest = (shot: ShotResult, key: 'glow' | 'set' | 'ringing' | 'melted') => shot.readings.reduce((most, r) => Math.max(most, r[key]), 0);
+
+/** When the lanterns were first half full. Zero if they never were. */
+export const litAt = (shot: ShotResult) => shot.readings.find((r) => r.glow >= 0.5)?.time ?? 0;
 
 export interface Box { x: number; y: number; w: number; h: number }
 

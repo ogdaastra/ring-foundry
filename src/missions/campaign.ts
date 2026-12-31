@@ -3,6 +3,8 @@ import { MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 import { CHAPTER1 } from './chapter1';
 import { CHAPTER2 } from './chapter2';
 import { CHAPTER3 } from './chapter3';
+import { CHAPTER4 } from './chapter4';
+import { CHAPTER5 } from './chapter5';
 import { CHAPTER6 } from './chapter6';
 import { passes } from './facts';
 import type { Mission } from './kit';
@@ -13,6 +15,8 @@ export const CHAPTERS: Chapter[] = [
   { title: 'The drafting room', when: 'Winter 1958', missions: CHAPTER1 },
   { title: 'The audit', when: 'Spring 1959', missions: CHAPTER2 },
   { title: 'Merrow', when: 'Summer 1960', missions: CHAPTER3 },
+  { title: 'The cold room', when: 'Autumn 1961', missions: CHAPTER4 },
+  { title: 'Things that change', when: 'Winter 1962', missions: CHAPTER5 },
   { title: 'The Quiet Year', when: 'Spring 1963', missions: CHAPTER6 },
 ];
 

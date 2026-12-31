@@ -1,8 +1,8 @@
-import { ringDesign } from '../design';
+import { emptyDesign, inBounds, ringDesign } from '../design';
 import type { Tool } from '../draw/strokes';
 import { BOARD, type Design } from '../sim/board';
-import type { MaterialName } from '../sim/materials';
-import { bestSqueeze, cost, count, weight, type Goal } from './facts';
+import { MAT, type MaterialName } from '../sim/materials';
+import { bestSqueeze, cost, count, gap, highest, weight, type Goal } from './facts';
 import type { PersonId } from './people';
 
 /** Lines drawn over the board, in cells from its centre. */
@@ -48,11 +48,31 @@ export const weighsAtMost = (most: number): Goal => ({ text: `Weighs ${words(mos
 export const sparksAtMost = (most: number): Goal => ({ text: most === 1 ? 'One spark' : `At most ${most} sparks`, read: (f) => f.design.sparks.length, most });
 export const fuelBurned = (least: number): Goal => ({ text: `${least}% of the fuel burned, or more`, read: (f) => f.shot && f.shot.fuelShare * 100, least });
 
+export const glows = (least: number): Goal => ({ text: `Lantern ${least}% lit, or more`, read: (f) => f.shot && highest(f.shot, 'glow') * 100, least });
+export const apart = (a: MaterialName, b: MaterialName, least: number): Goal => ({ text: `${least} cells or more between ${a} and ${b}`, read: (f) => gap(f.design, a, b), least });
+
 /** Takes away every cell that `cut` picks, measured from the centre. */
 export function carve(design: Design, cut: (x: number, y: number, id: number) => boolean): Design {
   design.cells.forEach((id, i) => {
     if (id && cut((i % BOARD) + 0.5 - BOARD / 2, Math.floor(i / BOARD) + 0.5 - BOARD / 2, id)) design.cells[i] = 0;
   });
+  return design;
+}
+
+export type Shape = [material: MaterialName, inside: (x: number, y: number) => boolean];
+export const disc = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
+export const box = (left: number, top: number, w: number, h: number) => (x: number, y: number) => x >= left && x < left + w && y >= top && y < top + h;
+
+/** Paints shapes in order, with places in cells from the centre. */
+export function painted(name: string, sparks: [x: number, y: number][], ...shapes: Shape[]): Design {
+  const design = emptyDesign(name);
+  design.cells.forEach((_, i) => {
+    const column = i % BOARD;
+    const row = Math.floor(i / BOARD);
+    if (!inBounds(column, row)) return;
+    for (const [material, hit] of shapes) if (hit(column + 0.5 - BOARD / 2, row + 0.5 - BOARD / 2)) design.cells[i] = MAT[material];
+  });
+  design.sparks = sparks.map(([x, y]) => [BOARD / 2 + x, BOARD / 2 + y]);
   return design;
 }
 
