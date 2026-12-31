@@ -183,7 +183,6 @@ function putOnBoard() {
   settled.then((value) => {
     if (mine !== round || Number.isNaN(value)) return;
     rest = value;
-    $('rest-chain').textContent = value.toFixed(2);
     $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
     tell('rest', { design: design(), chain: value });
@@ -330,7 +329,6 @@ function noDevice(message: string, button: string) {
   context = null;
   round++;
   $('rest-note').textContent = '';
-  $('rest-chain').textContent = '0.00';
   const box = $('problem');
   box.hidden = false;
   const again = document.createElement('button');
@@ -394,7 +392,8 @@ async function start() {
   // Nothing can be drawn until there is somewhere to save it.
   document.querySelector('main')!.inert = false;
   nameBox.onkeydown = (e) => { if (e.key === 'Enter') nameBox.blur(); };
-  startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]) });
+  const { seek } = startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]), detail: () => ({ quality: quality(), perCell: PARTICLES_PER_CELL[quality()] }) });
+  game.on('playhead', ({ reading: { time } }) => seek(time));
   startEffects(game);
   await startMissions(game);
   await startSim();

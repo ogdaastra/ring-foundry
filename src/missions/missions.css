@@ -7,7 +7,7 @@
 
 /* A mission sets its own name, seed and detail, and keeps its own board, so these would only confuse. */
 [data-place='missions'] :is(#name, .files, #scatter, .check:has(#check), label:has(#quality)) { display: none; }
-[data-place='missions'] main { grid-template-columns: 78px 250px minmax(640px, 1fr) minmax(var(--bay), 430px); }
+[data-place='missions'] main { grid-template-columns: 78px 250px minmax(664px, 1fr) minmax(var(--bay), max(430px, 26vw)); }
 
 .mission > p:first-of-type { color: var(--ink); }
 .picks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
