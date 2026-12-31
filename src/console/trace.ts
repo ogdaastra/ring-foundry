@@ -1,5 +1,6 @@
 import type { Arrival } from '../report';
-import { MAT, type MaterialName } from '../sim/materials';
+import { CORES, FUELS, MAT, hasCore, type MaterialName } from '../sim/materials';
+import { awakeAtRest, type DeepName } from '../sim/deep';
 import type { Reading } from '../sim/sim';
 
 /** The quantities the console follows through a shot, one number per step. */
@@ -45,14 +46,17 @@ const extras = (cells: Uint8Array): Channel[] => [
   ...(any(cells, BREAKABLE) ? ['cracked'] as const : []),
 ];
 /** The breakable materials that are only ever used with the deep rules. */
-const BREAKABLE: MaterialName[] = ['glass', 'brick', 'ice', 'salt', 'puffball', 'coal', 'chalk', 'jar', 'magnet', 'witness'];
+const BREAKABLE: MaterialName[] = ['crystal', 'glass', 'brick', 'ice', 'salt', 'puffball', 'coal', 'chalk', 'jar', 'magnet', 'witness'];
+
+/** The cores and fuels that sleep until something wakes them. */
+const SLEEPERS = [...CORES, ...FUELS].filter((n) => !awakeAtRest(MAT[n]));
 
 /** What to show for a design. */
 export const channelsFor = (cells: Uint8Array): Channel[] => [...CHANNEL_NAMES.slice(0, 6), ...extras(cells)];
 /** The lanes of the chart recorder. Without core there is no chain to follow. */
 export const lanesFor = (cells: Uint8Array): Channel[] => {
   const more = extras(cells);
-  return cells.includes(MAT.core) || !more.some((c) => c !== 'heard' && c !== 'glow') ? ['chain', 'squeeze', 'reaction', 'score', ...more.slice(0, 3)] : ['speed', ...more];
+  return hasCore(cells) || !more.some((c) => c !== 'heard' && c !== 'glow') ? ['chain', 'squeeze', 'reaction', 'score', ...more.slice(0, 3)] : ['speed', ...more];
 };
 /** The six dials. What a design is really about takes the place of what matters least. */
 export const dialsFor = (cells: Uint8Array): Channel[] => {
@@ -103,7 +107,7 @@ export function thin(trace: Trace, most = 300): Trace {
 }
 
 export type EventName = 'lit' | 'through' | 'squeezed' | 'growing' | 'reacting' | 'fuel' | 'drifting' | 'dying' | 'apart' | 'ringing' | 'glowing' | 'runny' | 'set' | 'loose'
-  | 'live' | 'shining' | 'burning' | 'steaming' | 'melted' | 'rusted' | 'grown' | 'burst' | 'broken' | 'tripped' | 'noticed';
+  | 'live' | 'shining' | 'burning' | 'steaming' | 'melted' | 'rusted' | 'grown' | 'burst' | 'broken' | 'tripped' | 'noticed' | 'woken';
 
 /** Levels at which the event lamps come on. */
 export const LEVELS = { squeezed: 1.2, reacting: 0.002, fuel: 0.01, drifting: 1, apart: 0.5, ringing: 0.05, most: 0.5 };
@@ -135,6 +139,7 @@ export function lampsAt(r: Reading, p: Point, before: { grew: boolean }, amounts
     broken: p.cracked >= 0.2,
     tripped: (r.fuse ?? 0) >= LEVELS.most,
     noticed: (r.witness ?? 0) >= LEVELS.most,
+    woken: SLEEPERS.some((n) => (r[n as DeepName] ?? 0) >= LEVELS.most),
     runny: r.melted >= LEVELS.most,
     set: r.set >= LEVELS.most,
     loose: r.released >= LEVELS.most,
@@ -180,6 +185,7 @@ export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'gr
   broken: { lamp: 'Breaking', says: 'The breakable pieces were a fifth cracked', colour: 'red', only: BREAKABLE },
   tripped: { lamp: 'Fuse gone', says: 'Half the fuse had burned out', colour: 'red', only: 'fuse' },
   noticed: { lamp: 'Chain seen', says: 'Half the witness had seen the chain go by', colour: 'green', only: 'witness' },
+  woken: { lamp: 'Awake', says: 'Half of a sleeping core or fuel had woken', colour: 'green', only: SLEEPERS },
 };
 /** The lamps worth putting up for a design. */
 export const lampsFor = (cells: Uint8Array) => (Object.keys(EVENTS) as EventName[]).filter((name) => { const { only } = EVENTS[name]; return !only || any(cells, [only].flat()); });

@@ -1,4 +1,5 @@
-import { MAT, MATERIALS } from './materials';
+import { awakeAtRest, WAKE_FROM } from './deep';
+import { CORES, FUELS, MAT, MATERIALS, amountOf } from './materials';
 import { layersOf } from './pieces';
 
 /** Cells along one side of the board. */
@@ -147,7 +148,7 @@ const OFFSETS: Record<Quality, [number, number][]> = {
 export interface ParticleSet {
   data: Float32Array<ArrayBuffer>;
   count: number;
-  /** Total weight of core and of fuel, used to turn burn totals into a score. */
+  /** Total amount of every core and of every fuel, counted in particles of the plain kinds. */
   coreCount: number;
   fuelCount: number;
 }
@@ -163,8 +164,9 @@ export function buildParticles(board: Board, quality: Quality, seed: number, lay
   const random = mulberry32(seed);
   const jitter = 0.12 / Math.sqrt(offsets.length);
   let o = 0;
-  let coreCount = 0;
-  let fuelCount = 0;
+  /** Cores and fuels that sleep and wake keep how awake they are where charge keeps its burn time. */
+  const awake = new Map<number, number>();
+  for (const id of new Set(board.cells)) if (id >= WAKE_FROM) awake.set(id, awakeAtRest(id) * 65535);
   for (let y = 0; y < BOARD; y++) {
     for (let x = 0; x < BOARD; x++) {
       const i = y * BOARD + x;
@@ -174,14 +176,12 @@ export function buildParticles(board: Board, quality: Quality, seed: number, lay
         data[o] = x + ox + (random() - 0.5) * 2 * jitter;
         data[o + 1] = y + oy + (random() - 0.5) * 2 * jitter;
         data[o + 8] = 1; // volume compared with rest; heat (9) and share burned (10) start at 0
-        tags[o + 11] = packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity) | (layers ? layers[i] << 9 : 0);
-        if (id === MAT.core) coreCount++;
-        if (id === MAT.fuel) fuelCount++;
+        tags[o + 11] = (awake.has(id) ? (awake.get(id)! << 16) | id : packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity)) | (layers ? layers[i] << 9 : 0);
         o += FLOATS_PER_PARTICLE;
       }
     }
   }
-  return { data, count, coreCount, fuelCount };
+  return { data, count, coreCount: amountOf(CORES, board.cells) * offsets.length, fuelCount: amountOf(FUELS, board.cells) * offsets.length };
 }
 
 /** Energy released, scaled so a good five-layer design lands near 100. */

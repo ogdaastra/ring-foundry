@@ -13,6 +13,8 @@ import { LAYERS } from './pieces';
 export const BREW = 13;
 /** Where the deep totals start in the tally, and what follows the 24 shares turned. */
 const T = 24;
+/** Where the shares awake start. */
+const WAKE = 56;
 
 export const deepTypes = /* wgsl */ `
 struct Deep { feelA: vec4f, feelB: vec4f, turn: vec4f, give: vec4f, body: vec4f, emit: vec4f, breathe: vec4f, drink: vec4f, wire: vec4f, pull: vec4f }
@@ -23,7 +25,7 @@ fn size(id: u32, turned: f32) -> f32 { return 1.0 + deeps[id].give.y * turned; }
 fn firm(id: u32, turned: f32, heat: f32, crack: f32) -> f32 {
   let g = deeps[id].give;
   let h = heat / g.w;
-  let state = select(0.0, turned, id >= 16u || id == 8u || id == 9u);
+  let state = select(0.0, turned, (id >= 16u && id < 40u) || id == 8u || id == 9u);
   return mix(1.0, g.z, state) / (1.0 + h * h) * (1.0 - crack);
 }
 `;
@@ -135,7 +137,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let id = p.tag & 255u;
   let d = deeps[id];
   if ((p.tag & DEAD) != 0u) {
-    if (id >= 16u) { atomicAdd(&tally[id + ${T - 16}u], u32(round(p.burned * 4096.0))); }
+    if (id >= 16u && id < 40u) { atomicAdd(&tally[id + ${T - 16}u], u32(round(p.burned * 4096.0))); }
     return;
   }
   let dt = G.dt;
@@ -177,7 +179,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let reach = clamp((G.level + log(chainAt(p.pv.xy) + 1e-9) + 14.0) / 14.0, 0.0, 2.0);
     let stirred = dot(d.feelA, vec4f(min(p.heat, 8.0), min(fumes.xyz, vec3f(3.0)))) + dot(d.feelB, vec4f(min(near.w, 3.0), reach, s.z, min(near.z, 3.0)));
     let want = smoothstep(d.turn.x - d.turn.y, d.turn.x + d.turn.y, stirred);
-    if (d.turn.w == 1.0) {
+    if (d.turn.w == 4.0) {
+      // Cores and fuels wake and doze off, and use up their energy apart from that.
+      let up = mix(awake(p.tag), want, 1.0 - exp(-dt * d.turn.z));
+      p.tag = (p.tag & 0xffffu) | (u32(round(up * 65535.0)) << 16u);
+    } else if (d.turn.w == 1.0) {
       turned = mix(was, want, 1.0 - exp(-dt * d.turn.z));
     } else if (d.turn.w == 2.0) {
       turned = 1.0 - (1.0 - was) * exp(-dt * d.turn.z * want);
@@ -200,7 +206,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   particles[gid.x] = p;
   strain[gid.x] = s;
 
-  if (id >= 16u) { atomicAdd(&tally[id + ${T - 16}u], u32(round(turned * 4096.0))); }
+  if (id >= 40u) { atomicAdd(&tally[id + ${WAKE - 40}u], u32(round(awake(p.tag) * 4096.0))); }
+  else if (id >= 16u) { atomicAdd(&tally[id + ${T - 16}u], u32(round(turned * 4096.0))); }
   if (d.body.z < 1000.0) {
     atomicAdd(&tally[${T + 24}], u32(round(s.z * 4096.0)));
     atomicAdd(&tally[${T + 25}], 1u);

@@ -50,6 +50,19 @@ const HATCH: Record<number, (x: number, y: number) => boolean> = {
   [MAT.fuse]: (x, y) => mod(y, 7) < 0.8 && mod(x, 7) > 2 || Math.hypot(mod(x, 7) - 1, mod(y, 7) - 0.4) < 0.9,
   [MAT.suncloth]: (x, y) => mod(x, 5) < 0.7 || mod(y, 5) < 0.7 || mod(x + y, 5) < 0.6,
   [MAT.witness]: (x, y) => { const [u, v] = [Math.abs(mod(x, 9) - 4.5), Math.abs(mod(y, 6) - 3)]; return Math.abs(u / 4 + v / 2 - 1) < 0.25 || Math.hypot(u, v) < 0.8; },
+  // Cores are kinds of dot, and fuels are kinds of upright bar, like the plain ones.
+  [MAT.ember]: (x, y) => { const [u, v] = [mod(x, 5) - 2.5, mod(y, 6)]; return v > 1 && v < 5 && Math.abs(u) < 0.32 * (v - 1); },
+  [MAT.frost]: (x, y) => { const [u, v] = [Math.abs(mod(x, 7) - 3.5), Math.abs(mod(y, 7) - 3.5)]; return Math.max(u, v) < 2.6 && (Math.min(u, v) < 0.4 || Math.abs(u - v) < 0.5); },
+  [MAT.dawn]: (x, y) => { const [u, v] = [mod(x, 8) - 4, mod(y, 6) - 4]; const r = Math.hypot(u, v); return v < 0 && r < 1.7 || v < 0 && r > 2.5 && r < 3.2; },
+  [MAT.storm]: (x, y) => { const [u, v] = [mod(x, 7) - 3.5, mod(y, 8) - 4]; return Math.abs(v) < 3.2 && Math.abs(u + v * 0.6 - (v > 0 ? 1.4 : -0.6)) < 0.6; },
+  [MAT.choir]: (x, y) => { const r = Math.hypot(mod(x, 9) - 4.5, mod(y, 9) - 4.5); return r < 0.9 || (r > 1.8 && r < 2.5) || (r > 3.4 && r < 4.1); },
+  [MAT.crystal]: (x, y) => { const d = Math.abs(mod(x, 7) - 3.5) * 1.3 + Math.abs(mod(y, 9) - 4.5); return d < 1 || (d > 2.9 && d < 3.8); },
+  [MAT.bloom]: (x, y) => { const [u, v] = [mod(x, 8) - 4, mod(y, 8) - 4]; const r = Math.hypot(u, v); return r > 1.1 && r < 1.9 + 1.2 * Math.cos(5 * Math.atan2(v, u)); },
+  [MAT.fog]: (x, y) => mod(x, 5) < 0.8 && mod(y + x * 0.6, 7) < 4.5,
+  [MAT.gleam]: (x, y) => mod(x, 6) < 0.8 || Math.abs(mod(x, 6) - 3.4) + Math.abs(mod(y, 6) - 3) < 1.2,
+  [MAT.thunder]: (x, y) => mod(x + 1.4 * Math.abs(mod(y, 4) - 2), 5) < 0.9,
+  [MAT.hymn]: (x, y) => mod(x, 6) < 0.8 || Math.hypot(mod(x, 6) - 1.6, mod(y, 5) - 2.5) < 1.1,
+  [MAT.smoulder]: (x, y) => mod(x + 0.8 * Math.sin(y * 0.8), 4) < 0.9,
 };
 
 const COLOUR: Record<number, number[]> = {};

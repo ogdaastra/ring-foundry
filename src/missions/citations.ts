@@ -1,5 +1,5 @@
 import { BOARD, type Design } from '../sim/board';
-import { MAT } from '../sim/materials';
+import { MAT, hasCore } from '../sim/materials';
 import type { ShotResult } from '../sim/sim';
 import { CHAPTERS, MISSIONS, finished, starred, type Best } from './campaign';
 import { bestSqueeze, cost, count } from './facts';
@@ -38,7 +38,7 @@ export const CITATIONS: Citation[] = [
   { id: 'offcentre', title: 'Off the middle', text: 'Score 25 or more with the core 20 cells from the centre of the board.', shot: ({ design, shot }) => shot.score >= 25 && coreOffset(design) >= 20 },
   { id: 'sleeper', title: 'Deep sleeper', text: 'Squeeze 400 cells of core to 2.40 or more, and score 0.0.', shot: ({ design, shot }) => count(design, 'core') >= 400 && bestSqueeze(shot) >= 2.4 && shot.score < 0.05 },
   { id: 'eager', title: 'Could not wait', text: 'Have a shot go off before the squeeze arrives.', shot: ({ rest, shot }) => rest >= 1 && shot.score >= 1 && bestSqueeze(shot) < 1.3 },
-  { id: 'coreless', title: 'You forgot something', text: 'Fire a design with no core in it.', shot: ({ design }) => count(design, 'core') === 0 && count(design, 'charge') > 0 },
+  { id: 'coreless', title: 'You forgot something', text: 'Fire a design with no core in it.', shot: ({ design }) => !hasCore(design.cells) && count(design, 'charge') > 0 },
   ...CHAPTERS.map((c, i): Citation => ({
     id: `chapter-${c.missions[0].id}`, title: `File ${i + 1} closed`, text: `Finish every mission in “${c.title}”.`,
     record: (best) => finished(c.missions, best) === c.missions.length,

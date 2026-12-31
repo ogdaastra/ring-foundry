@@ -1,6 +1,6 @@
 import { BOARD, litBy, type Board } from './sim/board';
-import { DEEP_FROM } from './sim/deep';
-import { MAT, usesHum, type MaterialName } from './sim/materials';
+import { DEEP_FROM, WAKE_FROM, awakeAtRest, type DeepName } from './sim/deep';
+import { FUELS, MAT, MATERIALS, MATERIAL_NAMES, hasCore, isCore, usesHum, type MaterialName } from './sim/materials';
 import type { ShotResult } from './sim/sim';
 
 export interface Report { verdict: string; why: string; tip: string }
@@ -26,7 +26,7 @@ export function arrival({ cells, burnTime }: Board): Arrival {
   let cx = 0;
   let cy = 0;
   cells.forEach((id, i) => {
-    if (id !== MAT.core) return;
+    if (!isCore(id)) return;
     n++;
     cx += (i % BOARD) + 0.5;
     cy += Math.floor(i / BOARD) + 0.5;
@@ -143,12 +143,58 @@ function explainDeep({ cells }: Board, { readings }: ShotResult): Report {
   };
 }
 
+/** What wakes each core and fuel that starts out asleep. */
+const WAKERS: Partial<Record<MaterialName, string>> = {
+  ember: 'It wakes when it is warm. Light some tar or coal against it.',
+  dawn: 'It wakes in the light. Put a glowing filament close to it, with nothing solid between.',
+  storm: 'It wakes while current runs through it. Make it part of an unbroken path from a jar to a stake.',
+  choir: 'It wakes in a loud hum. Ring some bells near it.',
+  bloom: 'It wakes in spores. Burst a puffball right beside it, and give it time.',
+  fog: 'It needs damp air as well as fire. Put water or ice against it, and something hot behind that.',
+  gleam: 'It needs bright light as well as a little warmth. A glowing filament right against it gives both.',
+  thunder: 'It needs a rush of current. Join it to a jar with copper, with no gaps.',
+  hymn: 'It needs a loud hum that lasts. Ring more bells near it, and keep echo behind it.',
+};
+
+/** The story of the cores and fuels that sleep and wake, unless an ordinary squeeze tells it better. */
+function explainWoken(board: Board, rest: number, shot: ShotResult): Report | null {
+  const has = (name: MaterialName) => board.cells.includes(MAT[name]);
+  const names = MATERIAL_NAMES.filter((n) => MAT[n] >= WAKE_FROM && has(n));
+  const most = (name: DeepName | 'cracked' | MaterialName) => shot.readings.reduce((n, r) => Math.max(n, r[name as DeepName | 'cracked'] ?? 0), 0);
+  const label = (name: MaterialName) => MATERIALS[name].label.toLowerCase();
+  const core = hasCore(board.cells);
+  const slept = names.find((n) => !awakeAtRest(MAT[n]) && most(n) < 0.5);
+  const lit = shot.fuelShare >= 0.05;
+  const good = shot.score >= 1;
+  if (slept && !(core && good)) {
+    const far = most(slept);
+    return { verdict: far < 0.05 ? 'It slept through it' : 'It only half woke', why: `${far < 0.05 ? 'None' : `Only ${percent(far)}`} of the ${label(slept)} woke.`, tip: WAKERS[slept]! };
+  }
+  if (!core) {
+    if (!lit) return { verdict: 'The fuel never lit', why: `The ${label(names[0])} was ready, but it never got warm enough to burn.`, tip: 'Bring something hot right up against it. Tar burns hottest.' };
+    return { verdict: 'The fuel lit', why: `${percent(shot.fuelShare)} of the fuel burned, with no core at all.`, tip: shot.fuelShare < 0.6 ? 'Wrap it in shell or brick, so it stays together while it burns.' : 'Try to light a second fuel from the first.' };
+  }
+  // With charge on the board, the squeeze is still the main story.
+  if (has('charge')) {
+    const dozed = has('frost') && !good && shot.readings.some((r) => (r.frost ?? 1) < 0.5);
+    if (dozed) return { verdict: 'It dozed off', why: 'The squeeze warmed the frost core, and warm frost core falls asleep.', tip: 'Press it more gently, with less charge or with foam in between.' };
+    if (has('crystal') && !good && most('cracked') > 0.2) return { verdict: 'The crystal cracked', why: 'Cracked crystal core sleeps for good, and too much of it broke before the chain got going.', tip: 'Press it from every side at once. More sparks and a heavier shell help.' };
+    return null;
+  }
+  const chain = shot.readings.reduce((n, r) => Math.max(n, r.chain), 0);
+  if (good) return { verdict: shot.score >= 60 ? 'A strong burst' : 'It woke and went', why: `Nothing squeezed the core. Waking it took the chain from ${rest.toFixed(2)} to ${chain.toFixed(2)}, and ${percent(shot.coreShare)} of it reacted.`, tip: 'Put shell round the core to hold it together for longer.' };
+  return { verdict: 'Awake, but quiet', why: `The core woke, and its best chain reading was ${chain.toFixed(2)}. It only grows above 1.`, tip: 'Use a bigger piece of core, or put mirror round it.' };
+}
+
 /** Says in plain words what happened and one thing to try. */
 export function explain(board: Board, rest: number, shot: ShotResult): Report {
   const has = (name: MaterialName) => board.cells.includes(MAT[name]);
-  if (!has('core') && board.cells.some((id) => id >= DEEP_FROM)) return explainDeep(board, shot);
+  const core = hasCore(board.cells);
+  const woken = board.cells.some((id) => id >= WAKE_FROM) && explainWoken(board, rest, shot);
+  if (woken) return woken;
+  if (!core && board.cells.some((id) => id >= DEEP_FROM)) return explainDeep(board, shot);
   if (usesHum(board.cells)) {
-    if (!has('core')) return explainHum(board, shot);
+    if (!core) return explainHum(board, shot);
     // The core tells the main story, and the lanterns get a line of their own.
     if (has('lantern')) {
       const report = explainCore(board, rest, shot);
@@ -167,7 +213,7 @@ function explainCore(board: Board, rest: number, shot: ShotResult): Report {
   const { gap, cover } = arrival(board);
   const good = shot.score >= 1;
 
-  if (!has('core')) return { verdict: 'Nothing happened', why: 'This design has no core, so there is nothing to react.', tip: 'Draw some core near the centre.' };
+  if (!hasCore(board.cells)) return { verdict: 'Nothing happened', why: 'This design has no core, so there is nothing to react.', tip: 'Draw some core near the centre.' };
   const pulled = !has('charge') && has('lode');
   if (pulled && !good) return { verdict: 'The stones were not enough', why: `Lodestone squeezed the core to ${squeeze.toFixed(1)} times its normal density, and the chain only got to ${chain.toFixed(2)}.`, tip: 'Use a thicker ring of lodestone, or add some charge.' };
   if (!pulled && !has('charge')) return { verdict: 'Nothing happened', why: 'Without any charge, nothing squeezes the core.', tip: 'Draw a ring of charge on the outside.' };
@@ -180,7 +226,7 @@ function explainCore(board: Board, rest: number, shot: ShotResult): Report {
     };
   }
   if (good) {
-    if (has('fuel') && shot.fuelShare < 0.05) {
+    if (FUELS.some(has) && shot.fuelShare < 0.05) {
       return { verdict: 'The core worked, the fuel did not', why: 'The fuel never got hot and squeezed enough to light.', tip: 'Move the fuel inside the core, or give the core a harder squeeze.' };
     }
     const fuel = shot.fuelShare >= 0.05 ? ` The fuel lit too, and ${percent(shot.fuelShare)} of it burned.` : '';

@@ -39,6 +39,32 @@ With the old rules one chain number covers the whole board, so once any core too
 
 The dial and the `chain` reading show the highest. When there is more than one piece, the design board lists each piece's resting chain.
 
+## Cores and fuels that sleep
+
+Core and fuel have twelve relatives. Each is awake or asleep, and something different on the board decides which. `role` in `src/sim/materials.ts` says how much a sleeping one can still do, and `wakes` in `src/sim/deep.ts` says what wakes it. The hum wakes choir and hymn, so theirs is in `turns`.
+
+| Core | Awake when | What it costs you |
+|---|---|---|
+| Ember | Warm | Takes a long time to warm through |
+| Frost | Cold | Its own heat sends it to sleep, so bursts stay small |
+| Dawn | Lit | Light only reaches so far in, and solid things block it |
+| Storm | Carrying current | Needs a whole circuit through it. Less energy in each cell |
+| Choir | In a loud hum | Needs bells, and time for them to be heard |
+| Crystal | Whole | Cracks are for good, so an uneven push ruins it |
+| Bloom | In spores | Spores sink in slowly. Light, and low on energy |
+
+| Fuel | Lights when | What it costs you |
+|---|---|---|
+| Fog | Damp and warm | Damp needs heat to make, and also cools things |
+| Gleam | Lit and a little warm | Harder to light than fuel in the dark |
+| Thunder | Current rushes through it | Goes off as soon as a jar reaches it, so it cannot wait |
+| Hymn | The hum has been loud for a while | Soaks up the hum that others may need |
+| Smoulder | Any flame touches it | Weak and slow, so use it for heat |
+
+A sleeping core still makes a few chain particles, so a big piece can wait at a resting chain near 0.5 and pass 1 once it wakes. Nothing has to squeeze it. Readings of core and fuel used count every kind by the energy it holds, and the score adds them up the same way.
+
+A shot with fuel and no core ends once the fuel has nearly stopped burning.
+
 ## One rule for changing
 
 Every changing material adds up what it feels, each sense with its own weight, and turns once the total passes `at`. The senses are heat, damp, sour, spore, flow (current), chain, crack and light. A weight below zero holds it back, which is how damp keeps tinder from catching.
@@ -53,6 +79,7 @@ Turning can give or take heat, swell the piece, and let fumes go. Those are felt
 
 - What the core gives off never pushes on anything. The witness only notices that a chain went by.
 - Charge still burns at one speed, from sparks only. Current does not light it.
+- Cores and fuels wake from things on the board that this game made up rules for. None of them stands for a real material, and fuel never gives off chain particles.
 - Numbers are chosen for play. Do not replace them with real ones.
 
 ## Readings
@@ -61,11 +88,11 @@ Shots with the deep rules add these to each step. Other shots leave them out.
 
 | Field | Meaning |
 |---|---|
-| a material's own name, such as `ice` | Share of it that has turned, from 0 to 1 |
+| a material's own name, such as `ice` | Share of it that has turned, or that is awake for the newer cores and fuels, from 0 to 1 |
 | `cracked` | Average crack in everything breakable |
 | `light`, `flow` | Brightest light and strongest current anywhere |
 | `damp`, `sour`, `spore` | Average fumes over the board |
 
 ## Checking
 
-`npm run test:deep` plays a small set-up for each promise. Add names to run only some. After any change in `src/sim`, also compare the fingerprints of the six original starters, which must not move.
+`npm run test:deep` plays a small set-up for each promise, and `npm run test:wake` does the same for the cores and fuels that sleep. Add names to run only some. After any change in `src/sim`, also compare the fingerprints of the six original starters, which must not move.
