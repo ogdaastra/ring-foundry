@@ -4,6 +4,7 @@ import { STAMPS, type Stamp } from '../draw/shapes';
 import { CLOSED, HOLDING, usesWidth, type Area, type Mirror, type Tool } from '../draw/strokes';
 import { DEEP_NAMES } from '../sim/deep';
 import { GROUPS, MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
+import { TIPS } from '../sim/tips';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
   { id: 'shape', label: 'Shape', key: 'p', how: 'Draw any outline by hand and it fills in. Or click corner by corner, and click the first one again to close it.',
@@ -56,6 +57,9 @@ export class Toolbox {
   private kit: Kit | null = null;
   private shown = 0;
   private pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
+  private tip = document.getElementById('tip')!;
+  private tipButton = document.getElementById('tip-open') as HTMLButtonElement;
+  private reading = false;
   private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });
 
   constructor(private editor: Editor) {
@@ -85,6 +89,8 @@ export class Toolbox {
     this.whole.onchange = () => { settings.whole = this.whole.value === 'all'; };
     this.area.onchange = () => { settings.area = this.area.value as Area; };
     this.gap.oninput = () => { settings.gap = +this.gap.value; this.show(); };
+    this.tipButton.onclick = () => { this.reading = !this.reading; this.show(); };
+    document.getElementById('tip-close')!.onclick = () => { this.reading = false; this.show(); this.tipButton.focus(); };
     const doing: Record<string, () => void> = {
       copy: () => editor.copy(), remove: () => editor.remove(), across: () => editor.flip('across'), down: () => editor.flip('down'),
       left: () => editor.turn(-15), right: () => editor.turn(15), bigger: () => editor.resize(1.1), smaller: () => editor.resize(1 / 1.1),
@@ -125,6 +131,7 @@ export class Toolbox {
   private use(tool: Tool) {
     if (!this.hasTool(tool)) return;
     this.editor.settings.tool = tool;
+    this.reading = false; // The tool's options are under it.
     this.show();
   }
 
@@ -158,6 +165,7 @@ export class Toolbox {
     document.getElementById('material-note')!.textContent = name ? MATERIALS[name].hint : ERASE;
     // Neither of these tools uses the material, and their own options need the room.
     document.getElementById('material-note')!.hidden = HOLDING.includes(tool.id) || tool.id === 'spark';
+    this.showTip(document.getElementById('material-note')!.hidden ? undefined : name);
     document.getElementById('tool-title')!.textContent = tool.label;
     document.getElementById('tool-note')!.textContent = tool.how;
     for (const el of document.querySelectorAll<HTMLElement>('[data-for]')) el.hidden = !el.dataset.for!.split(' ').includes(tool.id);
@@ -178,6 +186,22 @@ export class Toolbox {
     for (const b of this.pieceButtons) b.disabled = !this.editor.piece;
   }
 
+  /** How to use the material in hand. It stays open while the player looks through the others. */
+  private showTip(name?: MaterialName) {
+    this.tipButton.hidden = !name;
+    this.tip.hidden = !name || !this.reading;
+    this.tipButton.setAttribute('aria-expanded', String(!this.tip.hidden));
+    if (!name) return;
+    const { where, how, test } = TIPS[name];
+    const line = (lead: string, text: string) => [Object.assign(document.createElement('b'), { textContent: `${lead} ` }), text];
+    this.tipButton.textContent = `How to use ${MATERIALS[name].label.toLowerCase()}`;
+    document.getElementById('tip-where')!.replaceChildren(...line('Where:', where));
+    document.getElementById('tip-how')!.replaceChildren(...how.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    document.getElementById('tip-test')!.replaceChildren(...line('Try it:', test));
+    const note = document.getElementById('material-note')!;
+    this.tip.style.top = `${note.offsetTop + note.offsetHeight + 6}px`;
+  }
+
   private key(e: KeyboardEvent) {
     const typing = (e.target as Element).closest?.('input:not([type=range], [type=checkbox]), select, dialog');
     if (typing || e.altKey || document.querySelector('.tools')!.hasAttribute('inert')) return;
@@ -194,6 +218,7 @@ export class Toolbox {
     else if (k >= '1' && +k <= MATERIAL_NAMES.length) this.take(MAT[MATERIAL_NAMES[+k - 1]]);
     else if (k === 'e' || k === '0') this.take(0);
     else if ((k === 'delete' || k === 'backspace') && this.editor.piece) this.editor.remove();
+    else if (k === 'escape' && this.reading) { this.reading = false; this.show(); }
     else if (k === 'i') this.editor.pick();
     else if (k === '[' || k === ']') {
       const by = k === ']' ? 1 : -1;

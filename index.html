@@ -67,10 +67,11 @@
   </section>
 
   <section class="bench" aria-label="Materials and options">
-    <h2>Material</h2>
+    <h2 class="material-head">Material <button type="button" id="tip-open" aria-expanded="false" aria-controls="tip"></button></h2>
     <div class="shelves" id="shelves" role="group" aria-label="Kind of material"></div>
     <div class="palette" id="palette" role="group" aria-label="Material"></div>
     <p class="note" id="material-note"></p>
+    <div class="tip" id="tip" hidden><button type="button" id="tip-close">Close</button><p id="tip-where"></p><ul id="tip-how"></ul><p id="tip-test"></p></div>
     <h2 id="tool-title"></h2>
     <p class="note" id="tool-note"></p>
     <label class="wide" data-for="stamp">Stamp <select id="stamp"></select></label>
