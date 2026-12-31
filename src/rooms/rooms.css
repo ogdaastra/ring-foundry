@@ -64,6 +64,8 @@
 .catalogue .close { position: sticky; top: 0.6rem; justify-self: end; }
 
 @media (max-width: 760px) {
+  .room-top select { order: 1; }
+  .room3d .range-log { top: 6.6rem; z-index: 1; }
   .range-gauges { display: none; }
   .range-log { font-size: 0.85rem; }
   .plaque { top: auto; bottom: 5rem; left: 0.9rem; right: 0.9rem; width: auto; max-height: 52vh; }

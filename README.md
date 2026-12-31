@@ -2,7 +2,7 @@
 
 A browser puzzle game about layered rings. You draw materials around a core, set off the charge, and see whether the squeeze arrives evenly enough to start a chain reaction.
 
-It has five missions that teach one idea each, and a sandbox with a free drawing board, undo, autosave and links that share a design.
+It has five missions that teach one idea each, and a sandbox with a free drawing board, undo, autosave and links that share a design. There is also a 3D test range that replays each shot in the desert, and a museum to walk through.
 
 **The materials and physics are invented.** Every number is unitless and tuned to make good puzzles. Nothing here describes a real material or device.
 
@@ -26,6 +26,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:missions` | Plays all five missions in Chrome. Each must fail as it starts, pass with its hint and have a reachable extra goal. Build first. Add mission numbers to play only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |
+| `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first |
 | `npm run test:gpu` | Real shots in Chrome on the software graphics device. Build first |
 
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
@@ -47,5 +48,8 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - `src/console/` is the control room: countdown, dials, lamps, chart recorder, typed report and shot log. It listens to `src/game.ts` and never changes a shot. [docs/layout.md](docs/layout.md) says where things go on the page.
 - `src/fx/` is how a shot looks and sounds. `air.ts` adds an invented gas that the materials push and heat, for shock waves, smoke and haze. `recorder.ts` keeps copies of the simulation, and replays by running the real steps again. `looks.ts` and `screen.ts` draw the light. `timeline.ts` turns readings into camera shake and sound, which `sound.ts` makes from noise and tones. `show.ts` ties them together. All of it only watches: it cannot change a score.
 - `src/report.ts` explains each shot in plain words.
+- `src/rooms/` holds the two 3D rooms, drawn with three.js and WebGL. Their code only runs when a room is opened. `log.ts` remembers the newest shots and the best designs in this browser.
+  - `range/` is the test range. `burst.ts` turns the measured shot into an invented burst, `plume.ts` works out the smoke, `shaders.ts` draws it and `land.ts` is the desert. Every picture depends only on the time, so a shot can be played slowly or backwards.
+  - `museum/` is the museum. Unlike the rest of the game, the words in `exhibits.ts` are real history, and each exhibit names its sources. Keep them to history, with nothing on how weapons work. `models.ts` builds every object from simple shapes, so no 3D files need a licence.
 
 Every shot uses the same steps whatever the playback speed. Sums over particles use whole numbers, so repeats on one device match exactly. Different graphics cards can still differ slightly.
