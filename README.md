@@ -32,6 +32,10 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first. Add `firstVisit`, `rooms` or `lastLetter` to run only those parts |
 | `npm run test:gpu` | Physics promises on real shots, such as repeats that match exactly. No browser or build needed |
 
+The shot tests, `campaign`, `hum` and `gpu`, run on Mesa's software graphics device on Linux (`sudo apt install mesa-vulkan-drivers`) and on the graphics card elsewhere. They remember each result in `test/_shots`, and only fire a design again when the simulation, the design or the driver has changed. Set `FRESH=1` to fire everything again.
+
+On GitHub every test has a machine to itself. When one takes more than about half a minute, split it in `.github/workflows/ci.yml`.
+
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
 
 ## How it works
