@@ -430,7 +430,7 @@ async function photo() {
   const size = canvas.clientWidth * 2;
   const pixels = await sim.capture(size, (view) => paint(view, size));
   canvas.width = canvas.height = size;
-  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
+  canvas.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
 }
 
 Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });

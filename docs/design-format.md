@@ -36,6 +36,10 @@ The bytes are then written as base64url with no padding. The runs must add up to
 | 1 | Core | 5 | Fuel |
 | 2 | Shell | 6 | Sponge |
 | 3 | Mirror | 7 | Foam |
+| 8 | Wax | 12 | Lens |
+| 9 | Clay | 13 | Hush |
+| 10 | Bell | 14 | Lantern |
+| 11 | Echo | 15 | Lodestone |
 
 Material may only sit within 92 cells of the centre. `fromFile` empties any cell outside that.
 
