@@ -1,7 +1,8 @@
 import type { DesignFile } from './design';
 import type { Report } from './report';
 import type { Design } from './sim/board';
-import type { ShotResult } from './sim/sim';
+import type { Count } from './console/countdown';
+import type { Reading, ShotResult } from './sim/sim';
 
 export interface GameEvents {
   /** Another design was put on the board. */
@@ -10,6 +11,14 @@ export interface GameEvents {
   changed: Design;
   /** The chain reading for the design at rest has settled. */
   rest: { design: Design; chain: number };
+  /** One beat of the countdown before a shot. */
+  count: Count;
+  /** The charge was set off. */
+  fired: { design: Design; rest: number };
+  /** New readings came back while a shot runs, oldest first. */
+  readings: Reading[];
+  /** The countdown was held, or a shot was stopped or cleared away. */
+  cleared: void;
   /** A shot ran to its end. Stopped shots do not count. */
   shot: { design: Design; rest: number; result: ShotResult; report: Report };
 }
