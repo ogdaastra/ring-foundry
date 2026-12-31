@@ -79,7 +79,7 @@ const LOG_FLOATS = W.LOG_VECS * 4;
 const LOG_ROW = LOG_FLOATS * 4;
 const HUM_CELL = 16;
 /** Buffers by their binding number in the shaders. */
-const NAMES = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view', 'stir', 'hum', 'deeps', 'brew', 'strain', 'air', 'wires', 'web'];
+const NAMES = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view', 'stir', 'hum', 'deeps', 'brew', 'strain', 'air', 'wires', 'web', 'own'];
 
 export class Simulator {
   readonly device: GPUDevice;
@@ -87,7 +87,7 @@ export class Simulator {
   private buf: Record<string, GPUBuffer> = {};
   private passes!: Record<'scatter' | 'grid' | 'gather' | 'prepare' | 'red' | 'black' | 'tally' | 'control'
     | 'scatterHum' | 'gatherHum' | 'ripple' | 'settle'
-    | 'scatterDeep' | 'gridDeep' | 'gatherDeep' | 'weave' | 'brew' | 'threadRed' | 'threadBlack', Pass>;
+    | 'prepareDeep' | 'ownRed' | 'ownBlack' | 'ownTally' | 'scatterDeep' | 'gridDeep' | 'gatherDeep' | 'weave' | 'brew' | 'threadRed' | 'threadBlack', Pass>;
   /** Whether this design has a material from the hum set. Other designs skip all of that work. */
   private humming = false;
   /** Whether this design runs the deep rules, which come on top of the hum. */
@@ -150,6 +150,7 @@ export class Simulator {
     make('air', W.M * W.M * 32, STORAGE | COPY_DST | COPY_SRC);
     make('wires', W.M * W.M * 32, STORAGE | COPY_DST);
     make('web', W.M * W.M * 16, STORAGE | COPY_DST | COPY_SRC);
+    make('own', W.M * W.M * 16, STORAGE | COPY_DST | COPY_SRC);
     make('view', 32, UNIFORM | COPY_DST);
     d.queue.writeBuffer(this.buf.mats, 0, packMaterials());
     d.queue.writeBuffer(this.buf.deeps, 0, packDeep());
@@ -167,7 +168,7 @@ export class Simulator {
     const rw = 'storage' as const;
     const ro = 'read-only-storage' as const;
     const [scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle,
-      scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack] = await Promise.all([
+      scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack, prepareDeep, ownRed, ownBlack, ownTally] = await Promise.all([
       compute('scatter', W.scatterWGSL, { 2: ro, 3: rw, 4: ro }),
       compute('grid', W.gridWGSL, { 3: rw, 4: ro, 5: rw }),
       compute('gather', W.gatherWGSL, { 2: rw, 4: ro, 5: ro, 6: rw, 7: ro, 8: rw }),
@@ -187,8 +188,12 @@ export class Simulator {
       compute('brew', D.brewWGSL, { 4: ro, 5: ro, 8: rw, 15: rw, 17: rw, 18: rw, 19: ro }),
       compute('thread red', D.threadRedWGSL, { 4: ro, 18: ro, 19: rw }),
       compute('thread black', D.threadBlackWGSL, { 4: ro, 18: ro, 19: rw }),
+      compute('prepare pieces', W.prepareDeepWGSL, { 4: ro, 6: rw, 7: ro, 8: rw, 9: rw, 20: rw }),
+      compute('own red', W.ownRedWGSL, { 4: ro, 9: ro, 20: rw }),
+      compute('own black', W.ownBlackWGSL, { 4: ro, 9: ro, 20: rw }),
+      compute('tally pieces', W.ownTallyWGSL, { 4: ro, 7: rw, 8: rw, 9: ro, 20: rw }),
     ]);
-    this.passes = { scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle, scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack };
+    this.passes = { scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle, scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack, prepareDeep, ownRed, ownBlack, ownTally };
 
     await this.canPaint(this.format);
   }
@@ -240,13 +245,13 @@ export class Simulator {
    * and runs the real steps again, so anything missing here makes replays drift.
    */
   stateBuffers(): { buffer: GPUBuffer; size: number }[] {
-    const { particles, phi, globals, hum, strain, air, web } = this.buf;
+    const { particles, phi, globals, hum, strain, air, web, own } = this.buf;
     return [
       { buffer: particles, size: this.set.count * FLOATS_PER_PARTICLE * 4 },
       { buffer: phi, size: phi.size },
       { buffer: globals, size: globals.size },
       ...(this.humming ? [{ buffer: hum, size: hum.size }] : []),
-      ...(this.deep ? [{ buffer: strain, size: this.set.count * 16 }, { buffer: air, size: air.size }, { buffer: web, size: web.size }] : []),
+      ...(this.deep ? [{ buffer: strain, size: this.set.count * 16 }, { buffer: air, size: air.size }, { buffer: web, size: web.size }, { buffer: own, size: own.size }] : []),
     ];
   }
 
@@ -268,6 +273,7 @@ export class Simulator {
     const zero = (name: string) => q.writeBuffer(this.buf[name], 0, new Uint8Array(this.buf[name].size));
     zero('nodes'); zero('flow'); zero('coarse'); zero('tally'); zero('field'); zero('stir'); zero('hum');
     if (this.deep) { zero('brew'); zero('strain'); zero('air'); zero('wires'); zero('web'); }
+    if (this.deep) q.writeBuffer(this.buf.own, 0, new Float32Array(W.M * W.M * 4).map((_, i) => [0.5, 1, TUNING.startLevel, 0][i % 4]));
     q.writeBuffer(this.buf.particles, 0, this.set.data);
     q.writeBuffer(this.buf.phi, 0, new Float32Array(W.M * W.M).fill(0.002));
     this.reset(true);
@@ -323,12 +329,12 @@ export class Simulator {
       }
       run(deep ? P.gatherDeep : live ? P.gatherHum : P.gather, groups);
       if (deep) run(P.weave, groups);
-      run(P.prepare, W.M / 8, W.M / 8);
+      run(this.deep ? P.prepareDeep : P.prepare, W.M / 8, W.M / 8);
       for (let s = 0; s < W.SWEEPS; s++) {
-        run(P.red, W.M / 16, W.M / 8);
-        run(P.black, W.M / 16, W.M / 8);
+        run(this.deep ? P.ownRed : P.red, W.M / 16, W.M / 8);
+        run(this.deep ? P.ownBlack : P.black, W.M / 16, W.M / 8);
       }
-      run(P.tally, W.M / 8, W.M / 8);
+      run(this.deep ? P.ownTally : P.tally, W.M / 8, W.M / 8);
       if (live) {
         run(P.ripple, W.M / 8, W.M / 8);
         run(P.settle, W.M / 8, W.M / 8);

@@ -80,7 +80,8 @@
       <label class="tick" id="only-row" title="Leave cells that already hold something alone"><input type="checkbox" id="only"> Only empty space</label>
     </div>
     <label class="wide" data-for="move">Pick up <select id="whole"><option value="all">Everything that touches</option><option value="one">One material</option></select></label>
-    <div class="piece" data-for="move" role="group" aria-label="The piece you picked up">
+    <label class="wide" data-for="select">Select with <select id="area"><option value="loop">A loop by hand</option><option value="box">A box</option><option value="round">A circle</option></select></label>
+    <div class="piece" data-for="select move" role="group" aria-label="The piece you picked up">
       <button type="button" data-piece="left">Turn left</button><button type="button" data-piece="right">Turn right</button>
       <button type="button" data-piece="across">Flip across</button><button type="button" data-piece="down">Flip down</button>
       <button type="button" data-piece="bigger">Bigger</button><button type="button" data-piece="smaller">Smaller</button>
@@ -165,7 +166,7 @@
   <section class="check">
     <h3>Keys</h3>
     <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
-    <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. With the Shape tool, Space places a corner and Enter closes the shape. With the Move tool, Space picks a piece up, the arrow keys move it and Delete removes it. The square bracket keys or the mouse wheel change the width, H makes shapes hollow, M changes the mirror and K keeps marks to empty space.</p>
+    <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. With the Shape tool, Space places a corner and Enter closes the shape. With the Select tool, Space starts and ends the outline. With the Move tool, Space picks a piece up, the arrow keys move it and Delete removes it. The square bracket keys or the mouse wheel change the width, or the size of a disc, box or stamp, H makes shapes hollow, M changes the mirror and K keeps marks to empty space.</p>
   </section>
   <section class="check">
     <h3>Speed check</h3>

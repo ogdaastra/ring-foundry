@@ -421,8 +421,20 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
+/**
+ * With the deep rules each piece of core has a chain of its own. For every coarse cell:
+ *   phi    how many chain particles are there
+ *   own    (made last round, the piece's chain, the piece's level, 0)
+ * A piece's chain is the most that any of its cells makes, passed from core cell to core cell.
+ */
+export const ownTypes = /* wgsl */ `
+@group(0) @binding(20) var<storage, read_write> own: array<vec4f>;
+const FADE: f32 = 0.998;
+const NONE: f32 = -40.0;
+`;
+
 /** field = (spread rate, loss, make, source) for each coarse cell. */
-export const prepareWGSL = common + /* wgsl */ `
+const prepare = (deep: boolean) => common + (deep ? ownTypes : '') + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(6) var<storage, read_write> coarse: array<atomic<i32>>;
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
@@ -437,12 +449,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let lose = f32(atomicExchange(&coarse[i * 3u + 1u], 0)) / COARSE_FIX;
   let bounce = f32(atomicExchange(&coarse[i * 3u + 2u], 0)) / COARSE_FIX;
   // Empty space leaks. Solid material in the way reduces that leak.
-  let leak = 0.05 * exp(-6.0 * (bounce + lose));
-  let source = select(make, make * phi[i] / G.made, G.made > 0.0);
+  let leak = ${deep ? 0.05 : 0.05} * exp(-6.0 * (bounce + lose));
+  ${deep ? 'let source = make * clamp(own[i].x / max(own[i].y, 0.0001), 0.0, 1.0);' : 'let source = select(make, make * phi[i] / G.made, G.made > 0.0);'}
   field[i] = vec4f(1.0 / (3.0 * (bounce + lose + 0.04)), lose + leak + 0.0005, make, source);
   atomicAdd(&tally[8], u32(round(source * 268435456.0)));
 }
 `;
+
+export const prepareWGSL = prepare(false);
+export const prepareDeepWGSL = prepare(true);
 
 const sweep = (colour: 0 | 1) => common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -469,6 +484,70 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 `;
 export const sweepRedWGSL = sweep(0);
 export const sweepBlackWGSL = sweep(1);
+
+/** The same settling, one piece at a time. Core that touches shares its chain and its level. */
+const ownSweep = (colour: 0 | 1) => common + ownTypes + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(9) var<storage, read> field: array<vec4f>;
+
+fn link(a: f32, b: f32) -> f32 { return 2.0 * a * b / (a + b); }
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let y = i32(gid.y);
+  let x = i32(gid.x) * 2 + ((y + ${colour}) & 1);
+  let i = y * M + x;
+  let f = field[i];
+  let me = own[i];
+  let core = f.z > 0.002;
+  var steps = array<vec2i, 4>(vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1));
+  var total = 0.0;
+  var sum = f.w;
+  var best = 0.0;
+  var level = select(NONE, me.z, core);
+  for (var k = 0; k < 4; k++) {
+    let c = vec2i(x, y) + steps[k];
+    if (any(c < vec2i(0)) || any(c >= vec2i(M))) { total += f.x; continue; }
+    let j = c.y * M + c.x;
+    let near = own[j];
+    let d = link(f.x, field[j].x);
+    total += d;
+    sum += d * near.x;
+    if (field[j].z > 0.002) {
+      if (core) { best = max(best, near.y * FADE); }
+      level = max(level, select(near.z - 0.05, near.z, core));
+    } else if (!core) { level = max(level, near.z - 0.1); }
+  }
+  let here = max(mix(me.x, sum / (total + f.y), 1.5), 0.0);
+  own[i] = vec4f(here, max(here, best), level, 0.0);
+}
+`;
+export const ownRedWGSL = ownSweep(0);
+export const ownBlackWGSL = ownSweep(1);
+
+/** Each piece's level climbs or falls by its own chain. What the rest of the game reads is worked out from that. */
+export const ownTallyWGSL = common + ownTypes + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(7) var<storage, read_write> phi: array<f32>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
+@group(0) @binding(9) var<storage, read> field: array<vec4f>;
+const BRIGHT: f32 = 0.085;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let i = gid.y * u32(M) + gid.x;
+  var me = own[i];
+  if (field[i].z > 0.002) {
+    if (P.hold == 0.0) { me.z = clamp(me.z + G.dt * (me.y - 1.0) / P.chainTime, P.startLevel, 14.0); }
+    own[i] = me;
+    atomicMax(&tally[9], u32(me.y * 1048576.0));
+    atomicMax(&tally[55], u32((me.z - P.startLevel) * 65536.0));
+  }
+  phi[i] = BRIGHT * min(me.x, 2.0) * exp(clamp(me.z - G.level, -60.0, 2.0));
+}
+`;
 
 export const tallyWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -512,10 +591,13 @@ fn main() {
 
   G.made = after / 268435456.0;
   G.chain = select(0.0, after / before, before > 0.0);
+  if (P.deep == 1.0) { G.chain = after / 1048576.0; }
   if (P.hold == 1.0) { return; }
 
   let growth = (G.chain - 1.0) / P.chainTime;
-  G.level = clamp(G.level + G.dt * growth, P.startLevel, 14.0);
+  // With the deep rules the level is that of the liveliest piece.
+  let liveliest = P.startLevel + take(55u) / 65536.0;
+  G.level = select(clamp(G.level + G.dt * growth, P.startLevel, 14.0), liveliest, P.deep == 1.0);
   G.time += G.dt;
 
   let row = G.step % MAX_STEPS * ${LOG_VECS}u;

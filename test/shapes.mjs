@@ -74,6 +74,7 @@ try {
   // Move, turn, resize and copy.
   await pick('Stamp');
   await page.selectOption('#stamp', 'heart');
+  await pick('Hum');
   await pick('Wax');
   await drag([[-72, 0], [-72, -12]]);
   const heart = await count(8);
@@ -93,6 +94,28 @@ try {
   check('a loop picks up what is inside it', await page.locator('[data-piece=copy]').isEnabled());
   await pick('Remove');
   check('which can then be removed', await count(8) === 0);
+
+  // Cut part of a shape away.
+  const ghost = () => page.evaluate(() => { const c = document.getElementById('draft'); const g = c.getContext('2d'); const k = c.width / 200; return [...g.getImageData(Math.round(30 * k), Math.round(100 * k) + 5, 1, 1).data]; });
+  await pick('Disc');
+  await page.mouse.move(...await at([-70, 0]));
+  await page.waitForTimeout(80);
+  check('a disc shows before it is drawn', (await ghost())[3] > 100 && await file() === bob);
+  await look('ghost');
+  const none = await count(1);
+  await pick('Core');
+  await click([-72, 0]);
+  const disc = await count(1) - none;
+  check('a click puts it down', disc > 280 && disc < 340, String(disc));
+  await pick('Select');
+  await page.selectOption('#area', 'box');
+  await drag([[-72, -14], [-55, 14]]);
+  const whole = await count(1);
+  await drag([[-68, 0], [-58, 60]]);
+  await look('select');
+  check('part of a shape can be dragged away', await count(1) === whole && await page.evaluate(() => window.ringFoundry.editor.drawing.cells[128 * 256 + 60]) === 0);
+  await undo(); await undo();
+  check('and undone', await file() === bob);
 
   // Hollow, line and spark trails.
   await pick('Stamp');

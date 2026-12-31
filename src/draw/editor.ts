@@ -3,8 +3,8 @@ import { MAT, MATERIALS, MATERIAL_NAMES } from '../sim/materials';
 import { History } from './history';
 import { CellPainter, VIEW_START } from './paint';
 import { cornersOf, flipped, holds, liftAt, liftInside, middleOf, putDown, resized, same, toBoard, toPiece, type Piece } from './piece';
-import { stampOutline } from './shapes';
-import { applyStroke, brushCentre, discCentre, discRadius, fromCentre, reflect, ringStart, turned, usesWidth, WIDEST, wrapLayer, type Point, type Settings } from './strokes';
+import { edges, stampOutline } from './shapes';
+import { applyStroke, areaOutline, brushCentre, discCentre, discRadius, fromCentre, HOLDING, reflect, ringStart, SIZED, turned, usesWidth, WIDEST, wrapLayer, type Point, type Settings } from './strokes';
 
 const C = BOARD / 2;
 export const MAX_BRUSH = 30;
@@ -27,6 +27,14 @@ interface Hooks {
   say: (text: string) => void;
 }
 
+/** The outer edges of a piece as it was lifted. Kept, because the board asks on every frame. */
+const pieceEdges = new WeakMap<Uint8Array, Point[][]>();
+function edgesOf({ cells }: Piece): Point[][] {
+  let known = pieceEdges.get(cells);
+  if (!known) pieceEdges.set(cells, known = edges(cells.map((id) => (id ? 1 : 0))));
+  return known;
+}
+
 /** A line and its mirror copies. */
 const reflectAll = (line: Point[], mirror: Settings['mirror']): Point[][] => {
   const copies = line.map((p) => reflect(p, mirror));
@@ -38,6 +46,8 @@ interface Stroke {
   erase: boolean;
   snap: boolean;
   shown: Drawing;
+  /** Set once the pointer has gone far enough to be a drag. */
+  moved: boolean;
   /** False between the clicks of a shape that is drawn corner by corner. */
   held: boolean;
   /** For such a shape, the length of the path before each click, so one can be taken back. */
@@ -55,7 +65,10 @@ const STILL = 1.5;
 
 /** The drawing board: pointer and keyboard input, undo, and the picture on the canvas. */
 export class Editor {
-  readonly settings: Settings = { tool: 'shape', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true };
+  readonly settings: Settings = { tool: 'shape', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true, area: 'loop' };
+  /** The sizes last drawn, which a click repeats and which show under the pointer before it. */
+  private last: { disc: number; box: Point; stamp: Point } = { disc: 10, box: [24, 16], stamp: [0, -14] };
+  private ghost = new CellPainter();
   private g: CanvasRenderingContext2D;
   private painter = new CellPainter();
   private history!: History;
@@ -78,9 +91,12 @@ export class Editor {
     canvas.addEventListener('pointerleave', () => { if (!this.stroke && !this.byKeyboard) { this.pointer = null; this.redraw(); } });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => {
-      if (!usesWidth(this.settings) || !e.deltaY || e.ctrlKey) return;
+      const sized = SIZED.includes(this.settings.tool);
+      if ((!sized && !usesWidth(this.settings)) || !e.deltaY || e.ctrlKey) return;
       e.preventDefault();
-      this.resizeBrush(e.deltaY < 0 ? 1 : -1);
+      const by = e.deltaY < 0 ? 1 : -1;
+      if (sized) this.resizeNext(by);
+      else this.resizeBrush(by);
     }, { passive: false });
     canvas.addEventListener('keydown', (e) => this.key(e));
     canvas.addEventListener('blur', () => { if (this.byKeyboard) { this.byKeyboard = false; this.pointer = null; this.cancel(); } });
@@ -123,7 +139,7 @@ export class Editor {
   /** Call after the tool changes, so nothing is left over from the last one. */
   toolChanged() {
     if (this.stroke?.corners && this.settings.tool !== 'shape') this.stroke = null;
-    if (this.settings.tool !== 'move') { this.piece = null; this.grab = null; }
+    if (!HOLDING.includes(this.settings.tool)) { this.piece = null; this.grab = null; }
     this.redraw();
   }
 
@@ -181,6 +197,44 @@ export class Editor {
     this.redraw();
   }
 
+  /** Makes the next disc, box or stamp larger or smaller. */
+  resizeNext(by: number) {
+    const { tool } = this.settings;
+    const { last } = this;
+    const keep = (v: number) => Math.max(2, Math.min(2 * REACH, v));
+    if (tool === 'disc') last.disc = Math.max(1, Math.min(REACH, last.disc + by));
+    else if (tool === 'box') last.box = [keep(last.box[0] + 2 * by), keep(last.box[1] + 2 * by)];
+    else {
+      const far = Math.hypot(...last.stamp);
+      const grown = Math.max(3, Math.min(REACH, far + by)) / far;
+      last.stamp = [last.stamp[0] * grown, last.stamp[1] * grown];
+    }
+    if (this.stroke) this.preview();
+    this.redraw();
+  }
+
+  /** The drag that would draw a shape of the last size, with its middle at a point. */
+  private repeat(at: Point): Point[] {
+    const { last } = this;
+    if (this.settings.tool === 'box') {
+      const [x, y] = [Math.round(at[0] - last.box[0] / 2) + 0.5, Math.round(at[1] - last.box[1] / 2) + 0.5];
+      return [[x, y], [x + last.box[0] - 1, y + last.box[1] - 1]];
+    }
+    const [x, y] = discCentre(at, true);
+    return this.settings.tool === 'disc' ? [[x, y], [x + last.disc, y]] : [[x, y], [x + last.stamp[0], y + last.stamp[1]]];
+  }
+
+  private remember([from, to]: Point[]) {
+    const { tool } = this.settings;
+    if (tool === 'box') this.last.box = [0, 1].map((i) => Math.abs(Math.floor(from[i]) - Math.floor(to[i])) + 1) as Point;
+    const centre = discCentre(from, this.stroke!.snap);
+    if (tool === 'disc') this.last.disc = Math.max(1, discRadius(centre, to));
+    if (tool === 'stamp') {
+      const top = turned(centre, to, this.stroke!.snap);
+      this.last.stamp = [top[0] - centre[0], top[1] - centre[1]];
+    }
+  }
+
   redraw() {
     if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; this.draw(); });
   }
@@ -199,7 +253,7 @@ export class Editor {
     if (e.altKey) return this.pick();
     this.canvas.setPointerCapture(e.pointerId);
     if (this.stroke) return this.corner();
-    if (this.settings.tool === 'move') return this.take(!e.shiftKey);
+    if (HOLDING.includes(this.settings.tool)) return this.take(!e.shiftKey);
     this.begin(e.button === 2, !e.shiftKey);
   }
 
@@ -255,7 +309,8 @@ export class Editor {
     const handle = this.piece && this.handles(this.piece).find((h) => between(h.at, at) <= this.reach());
     let how: Grab['how'] = handle?.how ?? 'move';
     if (!handle && !(this.piece && holds(this.piece, at))) {
-      this.hold(liftAt(this.drawing, at, this.settings.whole));
+      // Select always begins a new outline, even on top of something. Move takes what is there first.
+      this.hold(this.settings.tool === 'select' ? null : liftAt(this.drawing, at, this.settings.whole));
       if (!this.piece) how = 'loop';
     }
     this.grab = { how, from: at, start: this.piece, path: [at] };
@@ -291,7 +346,9 @@ export class Editor {
     const g = this.grab!;
     this.grab = null;
     if (g.start) return this.piece === g.start ? this.redraw() : this.change(this.piece!);
-    this.hold(g.path.length > 2 ? liftInside(this.drawing, g.path) : null);
+    const area = this.settings.tool === 'select' ? this.settings.area : 'loop';
+    const far = g.path.some((p) => between(p, g.from) >= STILL);
+    this.hold(far ? liftInside(this.drawing, areaOutline(area, g.path)) : null);
     this.redraw();
   }
 
@@ -306,7 +363,7 @@ export class Editor {
   }
 
   private begin(erase: boolean, snap: boolean) {
-    this.stroke = { path: [this.pointer!], erase, snap, shown: this.drawing, held: true, corners: null };
+    this.stroke = { path: [this.pointer!], erase, snap, shown: this.drawing, moved: false, held: true, corners: null };
     this.extend([this.pointer!]);
     this.redraw();
   }
@@ -329,13 +386,15 @@ export class Editor {
     if (tool === 'shape' || tool === 'spark') {
       if (s.held) for (const p of points) if (between(p, s.path[s.path.length - 1]) >= 0.5) s.path.push(p);
     } else s.path = tool === 'fill' ? [points[points.length - 1]] : [s.path[0], points[points.length - 1]];
+    s.moved ||= between(s.path[0], s.path[s.path.length - 1]) >= STILL;
     this.preview();
   }
 
   /** Works out what the board looks like with the mark that is under way. */
   private preview() {
     const s = this.stroke!;
-    const path = s.corners && !s.held && this.pointer ? [...s.path, this.pointer] : s.path;
+    const path = s.corners && !s.held && this.pointer ? [...s.path, this.pointer]
+      : SIZED.includes(this.settings.tool) && !s.moved ? this.repeat(s.path[0]) : s.path;
     s.shown = applyStroke(this.drawing, path, this.marking(s));
   }
 
@@ -344,6 +403,7 @@ export class Editor {
     if (!s) return;
     // The line to the pointer was only a preview.
     if (s.corners) s.shown = applyStroke(this.drawing, s.path, this.marking(s));
+    if (s.moved) this.remember(s.path);
     this.stroke = null;
     this.commit(s.shown);
   }
@@ -380,13 +440,20 @@ export class Editor {
       const clamp = (v: number) => Math.max(C - REACH + 0.5, Math.min(C + REACH - 0.5, v));
       this.pointer = [clamp(from[0] + way[0] * far), clamp(from[1] + way[1] * far)];
       this.byKeyboard = true;
-      this.extend([this.pointer]);
+      if (this.grab) this.drag([this.pointer]);
+      else this.extend([this.pointer]);
       this.hooks.say(this.describe());
     } else if (e.key === ' ' || e.key === 'Enter') {
       if (e.repeat) return e.preventDefault();
       this.byKeyboard = true;
       this.pointer ??= [C, C];
-      if (this.settings.tool === 'move') {
+      if (this.settings.tool === 'select') {
+        if (this.grab) this.letGo();
+        else if (this.piece) this.hold(null);
+        else this.take(true);
+        this.hooks.say(this.grab ? 'Selection started. Move with the arrow keys, then press Space again.'
+          : this.piece ? 'Selected. Move it with the arrow keys, then press Space to let go.' : 'Nothing is selected.');
+      } else if (this.settings.tool === 'move') {
         this.hold(this.piece ? null : liftAt(this.drawing, this.pointer, this.settings.whole));
         this.hooks.say(this.piece ? 'Picked up. Move it with the arrow keys, then press Space to let go.' : 'Nothing is picked up.');
       } else if (this.settings.tool === 'shape' && (e.key === ' ' || !this.stroke)) {
@@ -395,7 +462,7 @@ export class Editor {
         this.hooks.say(this.stroke ? 'Corner placed. Move and press Space for the next one, or Enter to close the shape.' : 'Shape closed.');
       } else if (this.stroke) { this.finish(); this.hooks.say('Mark finished.'); }
       else { this.begin(false, true); this.hooks.say('Mark started. Move with the arrow keys, then press Space again.'); }
-    } else if (e.key === 'Escape' && this.stroke) {
+    } else if (e.key === 'Escape' && (this.stroke || this.grab)) {
       this.cancel();
       this.hooks.say('Mark dropped.');
     } else if (this.piece && e.key === 'Escape') {
@@ -442,7 +509,7 @@ export class Editor {
     g.imageSmoothingEnabled = true;
     g.drawImage(this.painter.canvas, 0, 0, size, size);
 
-    if (this.settings.mirror > 1 && this.settings.tool !== 'move' && this.settings.tool !== 'ring') {
+    if (this.settings.mirror > 1 && !HOLDING.includes(this.settings.tool) && this.settings.tool !== 'ring') {
       g.setLineDash([5 * ink, 5 * ink]);
       g.strokeStyle = 'rgba(255, 181, 71, 0.55)';
       const d = REACH;
@@ -470,6 +537,16 @@ export class Editor {
     if (this.enabled) this.drawCursor(k, ink, X);
   }
 
+  /** The cells a click would change, faintly, so a shape can be placed before it is drawn. */
+  private drawGhost(path: Point[]) {
+    const { cells } = this.drawing;
+    const next = applyStroke(this.drawing, path, { ...this.settings, snap: false }).cells;
+    this.ghost.update(next.map((id, i) => (id === cells[i] ? 0 : id)), 3);
+    this.g.globalAlpha = 0.6;
+    this.g.drawImage(this.ghost.canvas, 0, 0, this.canvas.width, this.canvas.height);
+    this.g.globalAlpha = 1;
+  }
+
   /** Shows what a mark would do, and its size in cells while it is being made. */
   private drawCursor(k: number, ink: number, X: (v: number) => number) {
     const { g, pointer, stroke, settings, piece } = this;
@@ -487,7 +564,11 @@ export class Editor {
       if (close) g.closePath();
     });
     if (piece) {
+      // The edge of the cut itself, and a frame to hang the handles on.
+      for (const loop of edgesOf(piece)) follow(loop.map(([x, y]) => toBoard(piece, [x - piece.middle[0], y - piece.middle[1]])), true);
+      g.setLineDash([4 * ink, 4 * ink]);
       follow(cornersOf(piece), true);
+      g.setLineDash([]);
       const [size, turn] = this.handles(piece);
       const spot = (at: Point, draw: (x: number, y: number, r: number) => void) => {
         g.beginPath();
@@ -503,8 +584,10 @@ export class Editor {
     }
     if (!pointer) return;
     const snap = stroke?.snap ?? true;
-    const from = stroke?.path[0] ?? pointer;
+    const sized = SIZED.includes(settings.tool);
+    const [from, to] = sized && !stroke?.moved ? this.repeat(stroke?.path[0] ?? pointer) : [stroke?.path[0] ?? pointer, pointer];
     let label = '';
+    if (sized && !stroke) this.drawGhost([from, to]);
     const circle = (x: number, y: number, r: number) => { if (r > 0) outline(() => g.arc(X(x), X(y), r * k, 0, Math.PI * 2)); };
     const cross = ([x, y]: Point) => outline(() => {
       const d = 6 * ink;
@@ -525,13 +608,11 @@ export class Editor {
     } else if (settings.tool === 'disc') {
       const centre = discCentre(from, snap);
       cross(centre);
-      if (stroke) {
-        const r = discRadius(centre, pointer);
-        circle(...centre, r);
-        label = `${r * 2} wide`;
-      }
-    } else if (settings.tool === 'box' && stroke) {
-      const side = (i: 0 | 1) => [Math.floor(Math.min(from[i], pointer[i])), Math.floor(Math.max(from[i], pointer[i])) + 1];
+      const r = discRadius(centre, to);
+      circle(...centre, r);
+      label = `${r * 2} wide`;
+    } else if (settings.tool === 'box') {
+      const side = (i: 0 | 1) => [Math.floor(Math.min(from[i], to[i])), Math.floor(Math.max(from[i], to[i])) + 1];
       const [x0, x1] = side(0);
       const [y0, y1] = side(1);
       outline(() => g.rect(X(x0), X(y0), (x1 - x0) * k, (y1 - y0) * k));
@@ -543,9 +624,9 @@ export class Editor {
       if (stroke) label = `${Math.round(between(from, end))} long`;
     } else if (settings.tool === 'stamp') {
       const centre = discCentre(from, snap);
-      const top = turned(centre, pointer, snap);
+      const top = stroke?.moved ? turned(centre, to, snap) : to;
       cross(centre);
-      if (stroke && discRadius(centre, top) > 0) {
+      if (discRadius(centre, top) > 0) {
         follow(stampOutline(settings.stamp, centre, top), true);
         label = `${discRadius(centre, top) * 2} across`;
       }
@@ -561,7 +642,7 @@ export class Editor {
       const layer = stroke && wrapLayer(this.drawing.cells, from, pointer);
       if (layer) label = layer.inward ? `${layer.thick} deep` : `${layer.thick} thick`;
     } else {
-      if (this.grab?.how === 'loop') follow(this.grab.path);
+      if (this.grab?.how === 'loop') follow(areaOutline(settings.tool === 'select' ? settings.area : 'loop', this.grab.path), settings.tool === 'select' && settings.area !== 'loop');
       cross(pointer);
     }
     if (this.byKeyboard && settings.tool !== 'box') cross(pointer);
