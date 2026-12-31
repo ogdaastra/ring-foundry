@@ -1,4 +1,5 @@
 import { MAT_SLOTS } from './materials';
+import { LAYERS } from './pieces';
 
 /**
  * The simulation, in WGSL. One step is:
@@ -7,6 +8,7 @@ import { MAT_SLOTS } from './materials';
  *   gather   particles read velocities back, move, heat up and burn
  *   prepare, sweepRed, sweepBlack, tally   the chain reaction spreads on a coarser grid
  *   ripple, settle   the hum moves on (only in designs with a material from the hum set)
+ *   scatter, grid and gather keep one velocity for each layer of pieces with the deep rules, so pieces can slide and part
  *   weave, brew, thread   the deep rules, in deep-shaders.ts (only in designs that use them)
  *   control  picks the next time step and logs one row of readings
  *
@@ -35,6 +37,9 @@ const HUM_HEAT: f32 = 0.05;
 const SING: f32 = 7.0;
 const PULL: f32 = 0.001;
 const LANTERN_HOT: f32 = 0.5;
+const SMOULDER: f32 = 0.14;
+const SMOULDER_TIME: f32 = 50.0;
+const LAYERS: i32 = ${LAYERS};
 const BEAT: f32 = ${BEAT}.0;
 
 struct Params {
@@ -73,6 +78,8 @@ fn weights(fx: vec2f) -> array<vec2f, 3> {
   let c = fx - 0.5;
   return array<vec2f, 3>(0.5 * a * a, 0.75 - b * b, 0.5 * c * c);
 }
+// Which layer of the grid a piece moves on.
+fn layerOf(tag: u32) -> i32 { return i32((tag >> 9u) & 3u); }
 // Material constants, by the names used in materials.ts.
 fn density(id: u32) -> f32 { return mats[id].a.x; }
 fn squeeze(id: u32, volume: f32) -> f32 {
@@ -128,16 +135,20 @@ ${deep ? deep.push : ''}  let affine = mat2x2f(
   let fx = p.pv.xy - vec2f(base);
   let w = weights(fx);
   let momentum = mass * p.pv.zw;
-  for (var i = 0; i < 3; i++) {
+${deep ? '  let steep = array<vec2f, 3>(fx - 1.5, 2.0 - 2.0 * fx, fx - 0.5);\n' : ''}  for (var i = 0; i < 3; i++) {
     for (var j = 0; j < 3; j++) {
       let weight = w[i].x * w[j].y;
       let offset = vec2f(f32(i), f32(j)) - fx;
       let q = weight * (momentum + affine * offset);
-      let n = ((base.y + j) * N + base.x + i) * 3;
+      let n = ((base.y + j) * N + base.x + i) * ${deep ? '5 * LAYERS + 5 * layerOf(p.tag)' : '3'};
       atomicAdd(&nodes[n], i32(round(q.x * FIX)));
       atomicAdd(&nodes[n + 1], i32(round(q.y * FIX)));
       atomicAdd(&nodes[n + 2], i32(round(weight * mass * FIX)));
-    }
+${deep ? `      // Which way this piece gets thicker, so the grid knows which way its surface faces.
+      let slope = vec2f(steep[i].x * w[j].y, w[i].x * steep[j].y) * mass * FIX;
+      atomicAdd(&nodes[n + 3], i32(round(slope.x)));
+      atomicAdd(&nodes[n + 4], i32(round(slope.y)));
+` : ''}    }
   }
 }
 `;
@@ -168,7 +179,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-const gather = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
+const gather = (hum: boolean, deep = false) => common + helpers + (hum ? thick : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(5) var<storage, read> flow: array<vec2f>;
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -209,10 +220,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let fx = p.pv.xy - vec2f(base);
     let w = weights(fx);
     var v = vec2f(0.0);
-    var C = vec4f(0.0);
+    var C = vec4f(0.0);${deep ? '\n    var packed = 0.0;' : ''}
     for (var i = 0; i < 3; i++) {
       for (var j = 0; j < 3; j++) {
-        let g = w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i];
+        ${deep ? 'packed += w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i + (1 + LAYERS + layerOf(p.tag)) * N * N].x;' : ''}
+        let g = w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i${deep ? ' + (1 + layerOf(p.tag)) * N * N' : ''}];
         let offset = vec2f(f32(i), f32(j)) - fx;
         v += g;
         C += 4.0 * vec4f(g * offset.x, g * offset.y);
@@ -278,8 +290,21 @@ ${hum ? `
       }
       p.heat = clamp(p.heat + (p.burned - was) * mats[id].b.x, 0.0, 3000.0);
       // Spent charge cools quickly, so its push only adds up if it arrives together.
-      if (id == 4u) { p.heat *= exp(-dt * P.cooling * p.burned); }
-      let next = p.pv.xy + dt * v;
+${deep ? `      // With the deep rules, spent charge only cools once it has room to spread. While it is shut in it goes on making hot gas.
+      if (id == 4u) {
+        // Gas shut in a chamber fills it evenly, so its size follows from how tightly it is packed.
+        let seen = rho0 / max(packed, 0.001);
+        let sure = (1.0 - smoothstep(3.0, 6.0, seen)) * p.burned * (1.0 - exp(-dt * 2.0));
+        let real = mix(p.volume, seen, sure);
+        p.heat *= pow(real / p.volume, -mats[id].a.w);
+        p.volume = real;
+        let room = smoothstep(2.0, 6.0, p.volume);
+        let since = G.time - f32(p.tag >> 16u) / 32.0;
+        p.heat += dt * SMOULDER * p.burned * (1.0 - room) * exp(-max(since, 0.0) / SMOULDER_TIME);
+        p.heat *= exp(-dt * P.cooling * p.burned * room);
+      }
+` : `      if (id == 4u) { p.heat *= exp(-dt * P.cooling * p.burned); }
+`}      let next = p.pv.xy + dt * v;
       p.pv = vec4f(next, v);
       p.C = C;
       if (any(next < vec2f(3.0)) || any(next > vec2f(f32(N) - 4.0)) ) { p.tag |= DEAD; }
@@ -341,6 +366,7 @@ ${hum ? `
 
 export const gatherWGSL = gather(false);
 export const gatherHumWGSL = gather(true);
+export const gatherDeepWGSL = gather(true, true);
 
 /**
  * The hum is a plain wave on the coarse grid: each cell is tugged toward the
@@ -510,7 +536,9 @@ fn main() {
   // Stop a little after a real burst, or when time runs out on a dud.
   let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
   if (used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
-  if (G.time > P.endTime || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
+  // With the deep rules, a shot is not over while something solid is still on its way.
+  let moving = take(23u) > 0.02 * f32(P.count) && G.time < 8.0 * P.endTime;
+  if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
 
   var dt = min(P.dtMax, 0.4 / max(fastest, 0.001));
   // Once the reaction is strong enough to matter, follow it closely.

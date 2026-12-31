@@ -4,6 +4,7 @@ import {
   type Design, type ParticleSet, type Quality,
 } from './board';
 import { DEEP_FLOATS, DEEP_FROM, DEEP_NAMES, packDeep, usesDeep, type DeepName } from './deep';
+import { LAYERS } from './pieces';
 import * as D from './deep-shaders';
 import * as W from './shaders';
 
@@ -86,7 +87,7 @@ export class Simulator {
   private buf: Record<string, GPUBuffer> = {};
   private passes!: Record<'scatter' | 'grid' | 'gather' | 'prepare' | 'red' | 'black' | 'tally' | 'control'
     | 'scatterHum' | 'gatherHum' | 'ripple' | 'settle'
-    | 'scatterDeep' | 'weave' | 'brew' | 'threadRed' | 'threadBlack', Pass>;
+    | 'scatterDeep' | 'gridDeep' | 'gatherDeep' | 'weave' | 'brew' | 'threadRed' | 'threadBlack', Pass>;
   /** Whether this design has a material from the hum set. Other designs skip all of that work. */
   private humming = false;
   /** Whether this design runs the deep rules, which come on top of the hum. */
@@ -131,9 +132,9 @@ export class Simulator {
     make('params', 48, UNIFORM | COPY_DST);
     make('mats', MAT_SLOTS * MAT_FLOATS * 4, UNIFORM | COPY_DST);
     make('particles', MAX_PARTICLES * FLOATS_PER_PARTICLE * 4, STORAGE | COPY_DST | COPY_SRC);
-    make('nodes', W.N * W.N * 12, STORAGE | COPY_DST);
+    make('nodes', W.N * W.N * LAYERS * 20, STORAGE | COPY_DST);
     make('globals', 48, STORAGE | COPY_DST | COPY_SRC);
-    make('flow', W.N * W.N * 8, STORAGE | COPY_DST);
+    make('flow', W.N * W.N * (2 * LAYERS + 1) * 8, STORAGE | COPY_DST);
     make('coarse', W.M * W.M * 12, STORAGE | COPY_DST);
     make('phi', W.M * W.M * 4, STORAGE | COPY_DST | COPY_SRC);
     make('tally', W.TALLIES * 4, STORAGE | COPY_DST);
@@ -164,7 +165,7 @@ export class Simulator {
     const rw = 'storage' as const;
     const ro = 'read-only-storage' as const;
     const [scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle,
-      scatterDeep, weave, brew, threadRed, threadBlack] = await Promise.all([
+      scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack] = await Promise.all([
       compute('scatter', W.scatterWGSL, { 2: ro, 3: rw, 4: ro }),
       compute('grid', W.gridWGSL, { 3: rw, 4: ro, 5: rw }),
       compute('gather', W.gatherWGSL, { 2: rw, 4: ro, 5: ro, 6: rw, 7: ro, 8: rw }),
@@ -178,12 +179,14 @@ export class Simulator {
       compute('ripple', W.rippleWGSL, { 4: ro, 12: rw, 13: rw }),
       compute('settle', W.settleWGSL, { 4: ro, 8: rw, 13: rw }),
       compute('scatter with bodies', W.scatter(true, { types: D.deepTypes, push: D.deepPush }), { 2: ro, 3: rw, 4: ro, 14: 'uniform', 16: ro }),
+      compute('grid with pieces', D.gridDeepWGSL, { 3: rw, 4: ro, 5: rw }),
+      compute('gather with pieces', W.gatherDeepWGSL, { 2: rw, 4: ro, 5: ro, 6: rw, 7: ro, 8: rw, 12: rw, 13: ro }),
       compute('weave', D.weaveWGSL, { 2: rw, 4: ro, 7: ro, 8: rw, 14: 'uniform', 15: rw, 16: rw, 17: ro, 19: ro }),
       compute('brew', D.brewWGSL, { 4: ro, 5: ro, 8: rw, 15: rw, 17: rw, 18: rw, 19: ro }),
       compute('thread red', D.threadRedWGSL, { 4: ro, 18: ro, 19: rw }),
       compute('thread black', D.threadBlackWGSL, { 4: ro, 18: ro, 19: rw }),
     ]);
-    this.passes = { scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle, scatterDeep, weave, brew, threadRed, threadBlack };
+    this.passes = { scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle, scatterDeep, gridDeep, gatherDeep, weave, brew, threadRed, threadBlack };
 
     await this.canPaint(this.format);
   }
@@ -253,9 +256,9 @@ export class Simulator {
   load(design: Design, quality: Quality) {
     this.generation++;
     this.quality = quality;
-    this.set = buildParticles(boardOf(design), quality, design.seed);
-    if (this.set.count > MAX_PARTICLES) throw new Error(`Design needs ${this.set.count} particles, over the limit.`);
     this.deep = usesDeep(design);
+    this.set = buildParticles(boardOf(design), quality, design.seed, this.deep);
+    if (this.set.count > MAX_PARTICLES) throw new Error(`Design needs ${this.set.count} particles, over the limit.`);
     this.humming = this.deep || usesHum(design.cells);
     this.counts.fill(0);
     for (const id of design.cells) this.counts[id] += PARTICLES_PER_CELL[quality];
@@ -313,9 +316,9 @@ export class Simulator {
     for (let i = 0; i < count; i++) {
       if (!this.holding) {
         run(deep ? P.scatterDeep : live ? P.scatterHum : P.scatter, groups);
-        run(P.grid, W.N / 8, W.N / 8);
+        run(deep ? P.gridDeep : P.grid, W.N / 8, W.N / 8);
       }
-      run(live ? P.gatherHum : P.gather, groups);
+      run(deep ? P.gatherDeep : live ? P.gatherHum : P.gather, groups);
       if (deep) run(P.weave, groups);
       run(P.prepare, W.M / 8, W.M / 8);
       for (let s = 0; s < W.SWEEPS; s++) {

@@ -1,5 +1,6 @@
 import { SWEEPS, TALLIES, common, helpers } from './shaders';
 import { MAT_SLOTS } from './materials';
+import { LAYERS } from './pieces';
 
 /**
  * The deep rules, in WGSL. They run after `gather`, only in designs that use them:
@@ -37,6 +38,67 @@ export const deepPush = /* wgsl */ `
   // Pulled apart, a body pulls back.
   let tug = 4.0 * G.dt * (p.volume / P.perCell) * deeps[id].body.w * hold * clamp(loose - 1.0, 0.0, 0.5);
   let whole = shape - mat2x2f(tug, 0.0, 0.0, tug);
+`;
+
+/**
+ * The grid, with one velocity for each layer of pieces. Where layers overlap they
+ * press on each other: whatever carries them into each other is shared out
+ * evenly, sliding is slowed a little by the press, and parting is free.
+ */
+export const gridDeepWGSL = common + /* wgsl */ `
+@group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
+@group(0) @binding(5) var<storage, read_write> flow: array<vec2f>;
+@group(0) @binding(4) var<storage, read> G: Globals;
+const RUB: f32 = 0.03;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let i = i32(gid.y) * N + i32(gid.x);
+  var v: array<vec2f, ${LAYERS}>;
+  var m: array<f32, ${LAYERS}>;
+  var slope: array<vec2f, ${LAYERS}>;
+  var all = vec2f(0.0);
+  var weight = 0.0;
+  var slopes = vec2f(0.0);
+  for (var k = 0; k < LAYERS; k++) {
+    let n = (i * LAYERS + k) * 5;
+    let p = vec2f(f32(atomicExchange(&nodes[n], 0)), f32(atomicExchange(&nodes[n + 1], 0)));
+    m[k] = f32(atomicExchange(&nodes[n + 2], 0));
+    slope[k] = vec2f(f32(atomicExchange(&nodes[n + 3], 0)), f32(atomicExchange(&nodes[n + 4], 0)));
+    if (m[k] <= 8.0) { m[k] = 0.0; continue; }
+    v[k] = p / m[k];
+    all += p;
+    weight += m[k];
+    slopes += slope[k];
+  }
+  if (weight > 0.0) { all /= weight; }
+  let limit = 0.6 / G.dt;
+  for (var k = 0; k < LAYERS; k++) {
+    var own = v[k];
+    if (m[k] > 0.0 && m[k] < weight) {
+      let facing = slopes - 2.0 * slope[k];
+      let size = length(facing);
+      if (size > 0.0) {
+        let out = facing / size;
+        let apart = own - all;
+        let into = dot(apart, out);
+        if (into > 0.0) {
+          let along = apart - into * out;
+          own = all + along * max(1.0 - RUB * into / max(length(along), 1e-6), 0.0);
+        }
+      }
+    }
+    let speed = length(own);
+    if (speed > limit) { own *= limit / speed; }
+    flow[i + (k + 1) * N * N] = own;
+    // How much of the layer is here, so gas can tell how tightly it is packed.
+    flow[i + (k + 1 + LAYERS) * N * N] = vec2f(m[k] / FIX, 0.0);
+  }
+  let speed = length(all);
+  if (speed > limit) { all *= limit / speed; }
+  flow[i] = all;
+}
 `;
 
 interface Bilinear { name: string; from: string; at: string }
@@ -141,6 +203,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     atomicAdd(&tally[${T + 24}], u32(round(s.z * 4096.0)));
     atomicAdd(&tally[${T + 25}], 1u);
   }
+  // Anything solid still in one piece and on its way keeps the shot going.
+  if (id != 4u && p.volume < 1.6 * size(id, turned) && length(p.pv.zw) > 0.12) { atomicAdd(&tally[${T - 1}], 1u); }
   // The clock must follow the stiffest piece.
   let hold = firm(id, turned, p.heat, s.z);
   let loose = min(p.volume / size(id, turned), 1.0);

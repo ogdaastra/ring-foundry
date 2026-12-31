@@ -1,4 +1,5 @@
 import { MAT, MATERIALS } from './materials';
+import { layersOf } from './pieces';
 
 /** Cells along one side of the board. */
 export const BOARD = 256;
@@ -146,7 +147,9 @@ export interface ParticleSet {
   fuelCount: number;
 }
 
-export function buildParticles(board: Board, quality: Quality, seed: number): ParticleSet {
+/** With `layered`, each piece also carries its layer in bits 9 and 10 of its tag. */
+export function buildParticles(board: Board, quality: Quality, seed: number, layered = false): ParticleSet {
+  const layers = layered ? layersOf(board.cells) : null;
   const offsets = OFFSETS[quality];
   const filled = board.cells.reduce((n, id) => n + (id ? 1 : 0), 0);
   const count = filled * offsets.length;
@@ -166,7 +169,7 @@ export function buildParticles(board: Board, quality: Quality, seed: number): Pa
         data[o] = x + ox + (random() - 0.5) * 2 * jitter;
         data[o + 1] = y + oy + (random() - 0.5) * 2 * jitter;
         data[o + 8] = 1; // volume compared with rest; heat (9) and share burned (10) start at 0
-        tags[o + 11] = packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity);
+        tags[o + 11] = packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity) | (layers ? layers[i] << 9 : 0);
         if (id === MAT.core) coreCount++;
         if (id === MAT.fuel) fuelCount++;
         o += FLOATS_PER_PARTICLE;

@@ -64,8 +64,8 @@ export interface Deep {
 
 export const DEEP: Partial<Record<MaterialName, Deep>> = {
   // The first fifteen. These only count in designs that use the deep rules.
-  core: { body: { stiff: 0.08, yields: 0.02, grip: 0.06, softens: 0.8 } },
-  shell: { body: { stiff: 0.3, yields: 0.03, grip: 0.3, softens: 2 }, carries: [0.8, 0.8], drawn: 0.3 },
+  core: { body: { stiff: 1, yields: 0.15, grip: 2, softens: 2 } },
+  shell: { body: { stiff: 4, yields: 0.4, grip: 16, softens: 10 }, carries: [0.8, 0.8], drawn: 0.3 },
   mirror: { body: { stiff: 0.3, cracks: 0.08, grip: 0.25 }, carries: [0.4, 0.4] },
   charge: { blocks: 0.6 },
   fuel: { blocks: 0.1 },
