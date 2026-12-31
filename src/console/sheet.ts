@@ -45,7 +45,7 @@ export function reportSheet(shot: LogShot): HTMLElement {
     const { label, places } = CHANNELS[c];
     const values = trace[c];
     const top = highest(values);
-    return row(label, ...(values.length ? [values[0].toFixed(places), top.toFixed(places), trace.time[Math.max(0, values.indexOf(top))].toFixed(1), values.at(-1)!.toFixed(places)] : ['–', '–', '–', '–']));
+    return row(label, ...(values.length ? [values[0].toFixed(places), top.toFixed(places), top ? trace.time[Math.max(0, values.indexOf(top))].toFixed(1) : '–', values.at(-1)!.toFixed(places)] : ['–', '–', '–', '–']));
   })));
 
   const order = make('ol', { className: 'events' }, ...shot.events.map((e) =>

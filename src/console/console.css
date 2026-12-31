@@ -26,8 +26,8 @@
 .lamp { --lit: #86f0ab; --glow: rgba(88, 230, 140, 0.55); }
 .lamp[data-colour='amber'] { --lit: #ffc766; --glow: rgba(255, 181, 71, 0.6); }
 .lamp[data-colour='red'] { --lit: #ff8a70; --glow: rgba(255, 90, 60, 0.6); }
-.annunciator .lamp { position: relative; padding: 0.12rem 0.2rem; text-align: center; font-size: 0.8rem; line-height: 1.25; border-radius: 2px; background: #3a4541; color: #b9c2bc; }
-.annunciator .lamp[data-state='on'] { background: var(--lit); color: #17130c; box-shadow: 0 0 8px var(--glow), inset 0 0 6px rgba(255, 255, 255, 0.5); font-weight: 700; letter-spacing: -0.01em; }
+.annunciator .lamp { position: relative; padding: 0.12rem 0.2rem; text-align: center; font-size: 0.8rem; line-height: 1.25; white-space: nowrap; border-radius: 2px; background: #3a4541; color: #b9c2bc; }
+.annunciator .lamp[data-state='on'] { background: var(--lit); color: #17130c; box-shadow: 0 0 8px var(--glow), inset 0 0 6px rgba(255, 255, 255, 0.5); }
 .annunciator .lamp[data-state='was'] { background: #3a4541; color: var(--lit); box-shadow: inset 0 -2px 0 var(--lit); }
 .interlocks { font-size: 0.85rem; line-height: 1.25; }
 .interlocks .lamp { display: flex; align-items: center; gap: 0.4rem; }
