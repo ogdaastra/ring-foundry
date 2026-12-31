@@ -537,8 +537,8 @@ fn main() {
   // Stop a little after a real burst, or when time runs out on a dud.
   let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
   if (used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
-  // With the deep rules, a shot is not over while something solid is still on its way.
-  let moving = take(23u) > 0.02 * f32(P.count) && G.time < 8.0 * P.endTime;
+  // With the deep rules, a shot is not over while something solid is still on its way, or while the chain is growing.
+  let moving = (take(23u) > 0.02 * f32(P.count) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
   if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
 
   var dt = min(P.dtMax, select(0.4, 0.6, P.deep == 1.0) / max(fastest, 0.001));

@@ -41,6 +41,12 @@ const tests = {
     const r = await shot('relay');
     check('light crosses a gap as current, and a live coil pulls iron in', r.suncloth > 0.3 && r.ironPulled > 4, `${f(r.suncloth)}, iron moved ${f(r.ironPulled)} cells`);
   },
+  async thrown(shot) {
+    // A closed box with a channel out of it. The block starts at rest and touches nothing but gas.
+    const channel = (behind) => shot({ sparks: [[-66, 0]], paint: [['shell', 'box', -84, -22, 100, 44], ['void', 'box', -70, -9, 90, 18], [behind, 'box', -70, -9, 14, 18], ['iron', 'box', -55, -8, 12, 16]] });
+    const [pushed, still] = [await channel('charge'), await channel('foam')];
+    check('charge throws a loose piece down a channel', pushed.ironPulled > 15 && Math.abs(still.ironPulled) < 1, `${f(pushed.ironPulled)} and ${f(still.ironPulled)} cells`);
+  },
   async magnet(shot) {
     const r = await shot({ paint: [['magnet', 'disc', 0, 0, 8], ['iron', 'disc', -34, 0, 6], ['iron', 'disc', 34, 0, 6]] });
     const none = await shot({ paint: [['magnet', 'disc', 0, 0, 8], ['rubber', 'disc', -34, 0, 6], ['rubber', 'disc', 34, 0, 6]] }, 'rubber');

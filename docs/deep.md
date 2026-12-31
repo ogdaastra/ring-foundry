@@ -23,7 +23,15 @@ They live on the same 128 by 128 grid as the hum. Current, pull and light settle
 
 ## Bodies
 
-With these rules a layer can hold its shape. It has a stiffness, a grip against being pulled apart, and a limit. Past its limit it stays bent, which warms it, or it cracks for good. Cracked pieces lose their strength and carry less current. Heat softens iron, copper, shell, tar and others.
+With these rules a layer can hold its shape. It has a stiffness, a grip against being pulled apart, and a limit. Squeezed hard, it flows much sooner. Past its limit it stays bent, which warms it, or it cracks for good. Cracked pieces lose their strength and carry less current. Heat softens iron, copper, shell, tar and others.
+
+## Pieces
+
+Every separate patch of one material is a piece. `src/sim/pieces.ts` puts pieces that touch or nearly touch on different layers of the grid, so each keeps its own motion. Pieces press on each other, slide past each other and come apart, and never pass through each other. There are four layers. When a board needs more, the pieces that share the least edge share a layer, and those stick together a little where they touch.
+
+Charge that has burned becomes gas. While it is shut in it keeps making more push, up to a limit, and it cools only once it has room to spread. So a charge behind a loose piece in a channel throws it, and a charge in the open does not. A thin wall round a charge bursts, and then the push is gone.
+
+A shot goes on while something solid is still on its way or while the chain is growing, for up to eight times the usual limit. Older rules always stop at 90.
 
 ## One rule for changing
 
