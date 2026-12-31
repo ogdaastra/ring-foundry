@@ -59,7 +59,7 @@ export function carve(design: Design, cut: (x: number, y: number, id: number) =>
   return design;
 }
 
-export type Shape = [material: MaterialName, inside: (x: number, y: number) => boolean];
+export type Shape = [material: MaterialName | 'void', inside: (x: number, y: number) => boolean];
 export const disc = (cx: number, cy: number, r: number) => (x: number, y: number) => Math.hypot(x - cx, y - cy) < r;
 export const box = (left: number, top: number, w: number, h: number) => (x: number, y: number) => x >= left && x < left + w && y >= top && y < top + h;
 

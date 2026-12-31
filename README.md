@@ -2,7 +2,7 @@
 
 A browser puzzle game about layered rings. You draw materials around a core, set off the charge, and see whether the squeeze arrives evenly enough to start a chain reaction.
 
-It has 26 missions in six chapters, with a story, letters and citations. A new order comes every day, made without a server. There is also a sandbox with a free drawing board, undo, autosave and links that share a design.
+It has 27 missions in six chapters, with a story, letters and citations. A new order comes every day, made without a server. There is also a sandbox with a free drawing board, undo, autosave and links that share a design.
 
 **The materials and physics are invented.** Every number is unitless and tuned to make good puzzles. Nothing here describes a real material or device.
 

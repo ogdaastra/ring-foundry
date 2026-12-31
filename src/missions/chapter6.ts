@@ -2,7 +2,7 @@ import { ringDesign } from '../design';
 import { bestChain, changedOnRight, cost } from './facts';
 import { atLeast, calm, carve, score, squeezed, type Mission } from './kit';
 
-const half = ringDesign('Mission 24: Half a drawing', 16, [['foam', 7], ['core', 7], ['mirror', 5], ['shell', 6], ['charge', 45]]);
+const half = ringDesign('Mission 25: Half a drawing', 16, [['foam', 7], ['core', 7], ['mirror', 5], ['shell', 6], ['charge', 45]]);
 carve(half, (x, _y, id) => id === 7 || x < 0);
 half.sparks = half.sparks.filter(([x]) => x > 128);
 
@@ -36,7 +36,7 @@ export const CHAPTER6: Mission[] = [
     extra: score(400),
     hint: 'A hollow core, a mirror, then a ring of fuel under a heavy shell. Each does well alone. They do much better together, with all the charge the board will hold.',
     marks: [{ shape: 'circle', r: 5 }, { shape: 'circle', r: 14 }, { shape: 'circle', r: 19 }],
-    start: ringDesign('Mission 25: The last shot', 24, [['core', 10], ['mirror', 5], ['shell', 6], ['charge', 50]]),
+    start: ringDesign('Mission 26: The last shot', 24, [['core', 10], ['mirror', 5], ['shell', 6], ['charge', 50]]),
     after: { from: 'lund', text: 'I felt that one in my teeth. Right. Somebody help me fold up the flags.' },
   },
   {
@@ -54,7 +54,7 @@ export const CHAPTER6: Mission[] = [
     extra: { text: 'Costs 22,000 crowns or less', read: (f) => cost(f.design), most: 22_000 },
     hint: 'Sponge beside the core soaks up the chain however hard the squeeze. Put some in the middle and some round the outside, and let the charge do its worst.',
     marks: [{ shape: 'circle', r: 3 }, { shape: 'circle', r: 13 }, { shape: 'circle', r: 16 }],
-    start: ringDesign('Mission 26: The open drawing', 16, [['core', 12], ['shell', 6], ['charge', 45]]),
+    start: ringDesign('Mission 27: The open drawing', 16, [['core', 12], ['shell', 6], ['charge', 45]]),
     after: { from: 'roke', text: 'Nought point nine six. A lovely number.' },
   },
 ];

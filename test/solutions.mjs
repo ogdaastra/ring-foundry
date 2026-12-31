@@ -68,6 +68,7 @@ function discs(x, sparks, ...layers) {
 const horn = (x, half = 6) => [['box', 'bell', x, -half, 6, 2 * half], ['box', 'charge', x - 12, -half, 12, 2 * half], ['spark', x - 10, 0]];
 const corners = [[-26, -26], [26, -26], [-26, 26], [26, 26]].map(([x, y]) => ['disc', 'lantern', x, y, 4]);
 const homes = (r) => [[-60, 0], [60, 0], [0, -36], [0, 36]].map(([x, y]) => ['disc', 'lode', x, y, r]);
+const halves = (stone, gap) => [['ring', 'core', 0, 18], ['ring', 'lode', 18, 18 + stone], ['box', 'void', -gap / 2, -60, gap, 120]];
 const room = (bell) => [['oval', 'echo'], ['disc', 'bell', -52, 0, bell], ['box', 'charge', -72, -8, 13, 16], ['disc', 'lantern', 52, 0, 5], ['spark', -70, 0]];
 
 const kane = [['void', 7], ['core', 7], ['mirror', 5], ['shell', 6], ['charge', 45]];
@@ -132,7 +133,7 @@ export const SOLUTIONS = {
   },
   door: {
     pass: rings(16, ['lantern', 8], ['wax', 5], ['foam', 5], ['bell', 4], ['charge', 24]),
-    extra: rings(16, ['lantern', 8], ['wax', 9], ['foam', 3], ['bell', 4], ['charge', 24]),
+    extra: rings(16, ['lantern', 8], ['wax', 6], ['foam', 4], ['bell', 4], ['charge', 24]),
   },
   clay: {
     pass: rings(16, ['void', 12], ['clay', 7], ['bell', 3], ['charge', 24]),
@@ -142,6 +143,7 @@ export const SOLUTIONS = {
     pass: [...homes(8), ['disc', 'bell', 0, 0, 7], ...corners],
     extra: [...homes(7), ['disc', 'bell', 0, 0, 7], ...corners],
   },
+  pull: { pass: halves(10, 10), extra: halves(12, 10) },
   beacon: {
     pass: rings(16, ['core', 14], ['lantern', 3], ['shell', 6], ['bell', 2], ['charge', 38]),
     extra: rings(16, ['void', 6], ['core', 12], ['lantern', 3], ['mirror', 3], ['shell', 6], ['bell', 2], ['charge', 45]),

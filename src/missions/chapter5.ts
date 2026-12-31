@@ -1,5 +1,5 @@
 import { ringDesign } from '../design';
-import { highest, litAt } from './facts';
+import { corePieces, highest, litAt } from './facts';
 import { atLeast, atMost, disc, glows, painted, restAtMost, score, without, type Mission, type Shape } from './kit';
 
 const corners: Shape[] = [[-26, -26], [26, -26], [-26, 26], [26, 26]].map(([x, y]): Shape => ['lantern', disc(x, y, 4)]);
@@ -16,7 +16,7 @@ export const CHAPTER5: Mission[] = [
       atLeast('lantern', 200), glows(50),
       { text: 'Half lit at time 55 or later', read: (f) => f.shot && litAt(f.shot), least: 55, places: 1 },
     ],
-    extra: { text: 'Half lit at time 62 or later', read: (f) => f.shot && litAt(f.shot), least: 62, places: 1 },
+    extra: { text: 'Half lit at time 60 or later', read: (f) => f.shot && litAt(f.shot), least: 60, places: 1 },
     hint: 'Draw a ring of wax straight round the lantern, where the foam is. A thicker door takes longer to melt.',
     marks: [{ shape: 'circle', r: 8 }, { shape: 'circle', r: 13 }],
     start: ringDesign('Mission 20: The wax door', 16, [['lantern', 8], ['foam', 10], ['bell', 4], ['charge', 24]]),
@@ -47,12 +47,29 @@ export const CHAPTER5: Mission[] = [
     says: 'It is not pulled by the other pieces, you see. It is pulled by the middle of all of them.',
     brief: 'Every piece of lodestone is drawn to the balance point of all the lodestone on the board, and they all arrive together. Ring this bell and light the lamps without a single cell of charge.',
     goals: [without('charge'), atLeast('lantern', 200), glows(50)],
-    extra: atMost('lode', 620),
+    extra: atMost('lode', 650),
     hint: 'With two pieces the balance point is off to one side, so they miss the bell. Put a matching piece opposite each one, and the balance point is the bell itself.',
     marks: [{ shape: 'circle', r: 8, x: 60, y: 0 }, { shape: 'circle', r: 8, x: 0, y: 36 }],
     start: painted('Mission 22: Homecoming', [], ['lode', disc(-60, 0, 8)], ['lode', disc(0, -36, 8)], ['bell', disc(0, 0, 7)], ...corners),
     after: { from: 'roke', text: 'No spark, no smoke. They just wanted to be in the same place. I had to go and sit down.' },
     issues: { materials: ['lode'] },
+  },
+  {
+    id: 'pull',
+    title: 'Two halves, no spark',
+    from: 'kane',
+    says: 'We tried this with one magnet and a great deal of string.',
+    brief: 'Lodestone carries whatever it is touching along with it. This core sits in two calm halves, and there is no charge to push them. Let the stone bring them together hard enough to start the chain.',
+    goals: [
+      without('charge'),
+      { text: 'Core in two halves, at least 8 cells apart', read: (f) => corePieces(f.design, 8), least: 2, quiet: true },
+      restAtMost(0.75), score(30),
+    ],
+    extra: score(90),
+    hint: 'The stone on the left has nothing to meet. Wrap the right half in the same thickness of it, and leave the gap in the middle clear.',
+    marks: [{ shape: 'circle', r: 18 }, { shape: 'circle', r: 28 }, { shape: 'box', x: -5, y: -30, w: 10, h: 60 }],
+    start: painted('Mission 23: Two halves, no spark', [], ['lode', (x, y) => x < 0 && Math.hypot(x, y) < 28], ['core', disc(0, 0, 18)], ['void', (x) => Math.abs(x) < 5]),
+    after: { from: 'kane', text: 'So that is how. Do not worry, I shall act surprised.' },
   },
   {
     id: 'beacon',
@@ -64,7 +81,7 @@ export const CHAPTER5: Mission[] = [
     extra: score(100),
     hint: 'It has a lantern but no bells, so it stays thirsty the whole time. Put two cells of bell between the shell and the charge, where the push will hit them first.',
     marks: [{ shape: 'circle', r: 23 }, { shape: 'circle', r: 25 }],
-    start: ringDesign('Mission 23: By lamplight', 16, [['core', 14], ['lantern', 3], ['shell', 6], ['charge', 40]]),
+    start: ringDesign('Mission 24: By lamplight', 16, [['core', 14], ['lantern', 3], ['shell', 6], ['charge', 40]]),
     after: { from: 'roke', text: 'Asleep until it is told otherwise. I should like a copy of this one. For my own records.' },
   },
 ];
