@@ -1,0 +1,107 @@
+import { BOARD, VIEW_CELLS } from '../sim/board';
+import { MAT, MATERIALS, MATERIAL_NAMES } from '../sim/materials';
+
+/** First cell shown at the left and at the top. */
+export const VIEW_START = (BOARD - VIEW_CELLS) / 2;
+
+const mod = (v: number, n: number) => ((v % n) + n) % n;
+
+/**
+ * Each material has its own hatching, like a section drawing, so nobody has to
+ * tell them apart by colour. Positions are in cells. True where the mark goes.
+ */
+const HATCH: Record<number, (x: number, y: number) => boolean> = {
+  [MAT.core]: (x, y) => Math.hypot(mod(x, 4) - 2, mod(y, 4) - 2) < 0.95,
+  [MAT.shell]: (x, y) => mod(x + y, 4) < 1.1,
+  [MAT.mirror]: (_, y) => mod(y, 3) < 0.8,
+  [MAT.charge]: (x, y) => mod(x - y, 7) < 0.9,
+  [MAT.fuel]: (x) => mod(x, 3) < 0.8,
+  [MAT.sponge]: (x, y) => mod(x + y, 5) < 0.9 || mod(x - y, 5) < 0.9,
+  [MAT.foam]: (x, y) => Math.hypot(mod(x, 6) - 3, mod(y, 6) - 3) < 0.8 || Math.hypot(mod(x + 3, 6) - 3, mod(y + 3, 6) - 3) < 0.8,
+};
+
+const COLOUR: Record<number, number[]> = {};
+for (const name of MATERIAL_NAMES) COLOUR[MAT[name]] = MATERIALS[name].colour.map((c) => c * 255);
+
+/** Turns cells into a picture of the visible part of the board, and repaints only what changed. */
+export class CellPainter {
+  readonly canvas = document.createElement('canvas');
+  private g = this.canvas.getContext('2d')!;
+  private image!: ImageData;
+  private shown = new Uint8Array(BOARD * BOARD);
+  private scale = 0;
+
+  /** `scale` is pixels per cell. */
+  update(cells: Uint8Array, scale: number) {
+    const all = scale !== this.scale;
+    if (all) {
+      this.scale = scale;
+      this.canvas.width = this.canvas.height = VIEW_CELLS * scale;
+      this.image = this.g.createImageData(this.canvas.width, this.canvas.height);
+    }
+    let [x0, y0, x1, y1] = [BOARD, BOARD, -1, -1];
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === this.shown[i]) continue;
+      const x = i % BOARD;
+      const y = (i - x) / BOARD;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (!all && x1 < 0) return;
+    // One cell wider, because outlines depend on the neighbours.
+    const edge = VIEW_START + VIEW_CELLS - 1;
+    [x0, y0, x1, y1] = all ? [VIEW_START, VIEW_START, edge, edge]
+      : [Math.max(x0 - 1, VIEW_START), Math.max(y0 - 1, VIEW_START), Math.min(x1 + 1, edge), Math.min(y1 + 1, edge)];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.cell(cells, x, y);
+    this.g.putImageData(this.image, 0, 0, (x0 - VIEW_START) * scale, (y0 - VIEW_START) * scale, (x1 - x0 + 1) * scale, (y1 - y0 + 1) * scale);
+    this.shown.set(cells);
+  }
+
+  private cell(cells: Uint8Array, x: number, y: number) {
+    const { scale: s, image: { data, width } } = this;
+    const i = y * BOARD + x;
+    const id = cells[i];
+    const left = id !== cells[i - 1];
+    const top = id !== cells[i - BOARD];
+    const right = id && !cells[i + 1];
+    const bottom = id && !cells[i + BOARD];
+    for (let v = 0; v < s; v++) {
+      let o = (((y - VIEW_START) * s + v) * width + (x - VIEW_START) * s) * 4;
+      for (let u = 0; u < s; u++, o += 4) {
+        if (!id) { data[o + 3] = 0; continue; }
+        const line = (left && u === 0) || (top && v === 0) || (right && u === s - 1) || (bottom && v === s - 1);
+        const shade = line ? 0.3 : HATCH[id](x + (u + 0.5) / s, y + (v + 0.5) / s) ? 0.72 : 1;
+        const c = COLOUR[id];
+        data[o] = c[0] * shade;
+        data[o + 1] = c[1] * shade;
+        data[o + 2] = c[2] * shade;
+        data[o + 3] = 255;
+      }
+    }
+  }
+}
+
+/** A small picture of a whole design, for lists. */
+export function thumbnail(cells: Uint8Array, label: string): HTMLCanvasElement {
+  const painter = new CellPainter();
+  painter.update(cells, 1);
+  painter.canvas.setAttribute('role', 'img');
+  painter.canvas.setAttribute('aria-label', label);
+  return painter.canvas;
+}
+
+/** A patch of one material's colour and hatching, for its button. */
+export function swatch(id: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const s = 4;
+  canvas.width = canvas.height = 14 * s;
+  const g = canvas.getContext('2d')!;
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      const shade = HATCH[id]((x + 0.5) / s, (y + 0.5) / s) ? 0.72 : 1;
+      g.fillStyle = `rgb(${COLOUR[id].map((c) => Math.round(c * shade)).join(' ')})`;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  return canvas;
+}

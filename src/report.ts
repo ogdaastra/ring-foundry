@@ -1,38 +1,61 @@
-import { BOARD, type Board, type Design } from './sim/board';
-import { MAT } from './sim/materials';
+import { BOARD, litBy, type Board } from './sim/board';
+import { MAT, type MaterialName } from './sim/materials';
 import type { ShotResult } from './sim/sim';
 
 export interface Report { verdict: string; why: string; tip: string }
 
-/** Gap between the first and last arrival of the burn at the inside of the charge. */
-export function arrivalGap(board: Board): number {
-  const c = BOARD / 2;
+export interface Arrival {
+  /** Time between the first and last arrival of the burn at the inside of the charge. */
+  gap: number;
+  /** Share of directions around the core that have charge in them. */
+  cover: number;
+}
+
+/** Looks outward from the middle of the core, or of the board if there is none. */
+export function arrival({ cells, burnTime }: Board): Arrival {
+  let n = 0;
+  let cx = 0;
+  let cy = 0;
+  cells.forEach((id, i) => {
+    if (id !== MAT.core) return;
+    n++;
+    cx += (i % BOARD) + 0.5;
+    cy += Math.floor(i / BOARD) + 0.5;
+  });
+  cx = n ? cx / n : BOARD / 2;
+  cy = n ? cy / n : BOARD / 2;
   let first = Infinity;
   let last = 0;
+  let hits = 0;
   for (let a = 0; a < 180; a++) {
     const dx = Math.cos((a / 90) * Math.PI);
     const dy = Math.sin((a / 90) * Math.PI);
-    for (let r = 0; r < BOARD / 2 - 1; r++) {
-      const i = Math.floor(c + dy * r) * BOARD + Math.floor(c + dx * r);
-      if (board.cells[i] !== MAT.charge) continue;
-      first = Math.min(first, board.burnTime[i]);
-      last = Math.max(last, board.burnTime[i]);
+    for (let r = 0; ; r++) {
+      const x = Math.floor(cx + dx * r);
+      const y = Math.floor(cy + dy * r);
+      if (x < 0 || y < 0 || x >= BOARD || y >= BOARD) break;
+      const i = y * BOARD + x;
+      if (cells[i] !== MAT.charge) continue;
+      hits++;
+      first = Math.min(first, burnTime[i]);
+      last = Math.max(last, burnTime[i]);
       break;
     }
   }
-  return first === Infinity ? Infinity : last - first;
+  return { gap: first === Infinity ? Infinity : last - first, cover: hits / 180 };
 }
 
 /** Says in plain words what happened and one thing to try. */
-export function explain(design: Design, board: Board, rest: number, shot: ShotResult): Report {
-  const has = (name: string) => design.layers.some((l) => l.material === name && l.thickness > 0);
+export function explain(board: Board, rest: number, shot: ShotResult): Report {
+  const has = (name: MaterialName) => board.cells.includes(MAT[name]);
   const chain = Math.max(0, ...shot.readings.map((r) => r.chain));
   const squeeze = Math.max(0, ...shot.readings.map((r) => r.squeeze));
-  const gap = arrivalGap(board);
+  const { gap, cover } = arrival(board);
   const good = shot.score >= 1;
 
-  if (!has('core')) return { verdict: 'Nothing happened', why: 'This design has no core, so there is nothing to react.', tip: 'Add a core ring near the centre.' };
-  if (!has('charge')) return { verdict: 'Nothing happened', why: 'Without any charge, nothing squeezes the core.', tip: 'Add a charge ring on the outside.' };
+  if (!has('core')) return { verdict: 'Nothing happened', why: 'This design has no core, so there is nothing to react.', tip: 'Draw some core near the centre.' };
+  if (!has('charge')) return { verdict: 'Nothing happened', why: 'Without any charge, nothing squeezes the core.', tip: 'Draw a ring of charge on the outside.' };
+  if (!board.sparks.some((s) => litBy(s, board.cells).length)) return { verdict: 'Nothing happened', why: 'No spark was touching the charge, so it never burned.', tip: 'Pick the Spark tool and put some on the outer edge of the charge.' };
   if (rest >= 1 && squeeze < 1.3) {
     return {
       verdict: good ? 'It went early' : 'It fizzled early',
@@ -52,6 +75,9 @@ export function explain(design: Design, board: Board, rest: number, shot: ShotRe
         ? 'It started a little early. A thinner core would hold together for longer.'
         : has('mirror') ? 'Use a heavier shell to hold the core together for longer.' : 'Add a mirror ring next to the core.',
     };
+  }
+  if (cover < 0.9) {
+    return { verdict: 'The push was lopsided', why: `Only ${percent(cover)} of the way round the core has charge, so the core could slip out through the gaps.`, tip: 'Close the ring of charge around the core.' };
   }
   if (gap > 6) {
     return { verdict: 'The push was uneven', why: 'The burn reached one side of the shell well before the other, so the core was shoved about and not squeezed.', tip: 'Use more sparks, so the burn arrives from every side together.' };

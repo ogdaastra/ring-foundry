@@ -1,4 +1,4 @@
-import { MAT, MATERIALS, type MaterialName } from './materials';
+import { MAT, MATERIALS } from './materials';
 
 /** Cells along one side of the board. */
 export const BOARD = 256;
@@ -7,13 +7,21 @@ export const MAX_RADIUS = 92;
 /** How fast a burn front crosses the charge, in cells per unit of time. */
 export const BURN_SPEED = 2.2;
 
-export interface Layer { material: MaterialName; thickness: number }
-export interface Design {
+/** How many cells the screen shows from side to side. */
+export const VIEW_CELLS = 200;
+
+/** Where a spark sits, in cells from the top left corner of the board. */
+export type Spark = [x: number, y: number];
+
+/** What the player draws. Treat it as read-only: every edit builds a new one. */
+export interface Drawing {
+  /** One material id per cell, row by row from the top left. 0 is empty. */
+  cells: Uint8Array;
+  sparks: Spark[];
+}
+
+export interface Design extends Drawing {
   name: string;
-  /** From the centre outward. */
-  layers: Layer[];
-  /** How many sparks sit around the outer edge of the charge. */
-  sparks: number;
   seed: number;
 }
 
@@ -22,47 +30,27 @@ export const PARTICLES_PER_CELL: Record<Quality, number> = { low: 1, medium: 2, 
 
 export const FLOATS_PER_PARTICLE = 12;
 
-export interface Board {
-  cells: Uint8Array;
-  sparks: [number, number][];
+export interface Board extends Drawing {
   /** When the burn front reaches each cell. Infinity where it never does. */
   burnTime: Float32Array;
 }
 
-export function radiusOf(design: Design): number {
-  return design.layers.reduce((r, l) => r + l.thickness, 0);
-}
+export const boardOf = ({ cells, sparks }: Drawing): Board => ({ cells, sparks, burnTime: burnTimes(cells, sparks) });
 
-export function rasterise(design: Design): Board {
-  const cells = new Uint8Array(BOARD * BOARD);
-  const c = BOARD / 2;
-  let edge = 0;
-  let chargeEdge = 0;
-  const bands = design.layers.map((l) => {
-    edge += l.thickness;
-    if (l.material === 'charge') chargeEdge = edge;
-    return { edge: Math.min(edge, MAX_RADIUS), id: MAT[l.material] };
-  });
-  for (let y = 0; y < BOARD; y++) {
-    for (let x = 0; x < BOARD; x++) {
-      const r = Math.hypot(x + 0.5 - c, y + 0.5 - c);
-      const band = bands.find((b) => r < b.edge);
-      if (band) cells[y * BOARD + x] = band.id;
+/** Charge cells a spark lights directly, with their distance from it. None means the spark does nothing. */
+export function litBy([sx, sy]: Spark, cells: Uint8Array): [cell: number, distance: number][] {
+  const lit: [number, number][] = [];
+  for (let y = Math.max(0, Math.floor(sy) - 3); y <= Math.min(BOARD - 1, sy + 3); y++) {
+    for (let x = Math.max(0, Math.floor(sx) - 3); x <= Math.min(BOARD - 1, sx + 3); x++) {
+      const i = y * BOARD + x;
+      if (cells[i] === MAT.charge) lit.push([i, Math.hypot(x + 0.5 - sx, y + 0.5 - sy)]);
     }
   }
-  const sparks: [number, number][] = [];
-  if (chargeEdge > 0) {
-    const r = Math.min(chargeEdge, MAX_RADIUS) - 1.5;
-    for (let i = 0; i < design.sparks; i++) {
-      const a = (i / design.sparks) * Math.PI * 2 - Math.PI / 2;
-      sparks.push([c + Math.cos(a) * r, c + Math.sin(a) * r]);
-    }
-  }
-  return { cells, sparks, burnTime: burnTimes(cells, sparks) };
+  return lit;
 }
 
 /** Shortest travel time through charge cells from the nearest spark. */
-export function burnTimes(cells: Uint8Array, sparks: [number, number][]): Float32Array {
+export function burnTimes(cells: Uint8Array, sparks: Spark[]): Float32Array {
   const time = new Float32Array(BOARD * BOARD).fill(Infinity);
   const heap: [number, number][] = [];
   /** Records a time if it is the best so far. Rounds first, so stored and queued times compare equal. */
@@ -98,16 +86,8 @@ export function burnTimes(cells: Uint8Array, sparks: [number, number][]): Float3
     }
     return first;
   };
-  for (const [sx, sy] of sparks) {
-    // Seed a small patch with true distances, so fronts start out round.
-    for (let y = Math.floor(sy) - 3; y <= sy + 3; y++) {
-      for (let x = Math.floor(sx) - 3; x <= sx + 3; x++) {
-        const i = y * BOARD + x;
-        if (cells[i] !== MAT.charge) continue;
-        offer(Math.hypot(x + 0.5 - sx, y + 0.5 - sy) / BURN_SPEED, i);
-      }
-    }
-  }
+  // Seed a small patch with true distances, so fronts start out round.
+  for (const spark of sparks) for (const [i, far] of litBy(spark, cells)) offer(far / BURN_SPEED, i);
   // Knight moves as well as straight and diagonal ones keep the front close to round.
   const moves: [number, number, number][] = [];
   for (let dy = -2; dy <= 2; dy++) {

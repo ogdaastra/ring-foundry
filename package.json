@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
-    "test:gpu": "node test/gpu.mjs"
+    "test:gpu": "node test/gpu.mjs",
+    "test:drawing": "node test/drawing.mjs"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",
