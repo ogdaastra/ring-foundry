@@ -4,26 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ring Foundry</title>
-<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game prototype. Draw rings, discs and boxes of invented materials around a core, press Fire and watch the particles squeeze and burst, with live graphs and a short report on what went wrong. Free drawing board with mirror, undo and autosave. Dark workshop look with amber readings. Needs WebGPU to fire.">
+<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game prototype. Draw rings, discs and boxes of invented materials around a core, press Fire and watch the particles squeeze and burst, with live graphs and a short report on what went wrong. Free drawing board with mirror, undo and autosave. Looks like a Cold War control console, with working dials, a chart recorder and typed reports. Needs WebGPU to fire.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23f27d33' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23b86bdb'/%3E%3C/svg%3E">
 </head>
 <body data-mode="design">
 <header>
   <h1>Ring Foundry</h1>
-  <input id="name" aria-label="Design name" maxlength="60" autocomplete="off" spellcheck="false">
-  <span class="saved" id="saved" role="status"></span>
+  <nav class="rooms" id="rooms" aria-label="Other rooms" hidden>
+    <button type="button" data-room="range">Test range</button>
+    <button type="button" data-room="museum">Museum</button>
+  </nav>
+  <div class="title">
+    <input id="name" aria-label="Design name" maxlength="60" autocomplete="off" spellcheck="false">
+    <span class="saved" id="saved" role="status"></span>
+  </div>
   <div class="files">
     <button type="button" id="new">New</button>
     <button type="button" id="designs">Designs</button>
     <button type="button" id="share">Share</button>
   </div>
-  <div class="shared" id="shared" hidden>
-    <span id="shared-text" role="status"></span>
-    <button type="button" id="shared-keep">Keep a copy</button>
-    <button type="button" id="shared-leave">Back to my design</button>
-    <button type="button" id="shared-close">Close</button>
+  <div class="utilities">
+    <button type="button" id="log-open">Shot log</button>
+    <button type="button" id="sound" aria-pressed="true" hidden>Sound</button>
+    <button type="button" id="settings-open">Settings</button>
   </div>
-  <p>The materials and physics are invented.</p>
 </header>
 <main inert>
   <nav class="tools" aria-label="Drawing tools">
@@ -36,21 +40,29 @@
   </nav>
 
   <section class="stage" aria-label="Board">
-    <div class="screen">
+    <div class="shared" id="shared" hidden>
+      <span id="shared-text" role="status"></span>
+      <button type="button" id="shared-keep">Keep a copy</button>
+      <button type="button" id="shared-leave">Back to my design</button>
+      <button type="button" id="shared-close">Close</button>
+    </div>
+    <div class="screen dark">
       <canvas id="board" aria-label="The shot seen from above"></canvas>
       <canvas id="draft" tabindex="0" role="application" aria-label="Drawing board" aria-describedby="keys"></canvas>
       <p class="start" id="start" hidden>Drag outward from the centre to draw a ring of core.</p>
+      <div class="countdown" id="countdown" hidden><output id="count-left"></output><p id="count-call" role="status"></p></div>
+      <div class="replay" id="replay"></div>
       <p class="hidden" id="said" role="status"></p>
     </div>
     <p class="problem" id="problem" role="alert" hidden></p>
-    <div class="controls">
-      <button type="button" class="fire" id="fire" disabled>Fire</button>
+    <div class="controls desk">
+      <ul class="interlocks" id="interlocks" aria-label="Ready to fire"></ul>
+      <div class="guard"><button type="button" class="fire" id="fire" disabled>Fire</button></div>
       <button type="button" id="pause" disabled>Pause</button>
-      <label>Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">Double</option><option value="6">Fast</option></select></label>
-      <label>Show <select id="view"><option value="material">Materials</option><option value="heat">Heat</option><option value="squeeze">Squeeze</option><option value="hum">Hum</option></select></label>
-      <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
-      <label class="tick"><input type="checkbox" id="haze" checked> Chain haze</label>
-      <label class="tick"><input type="checkbox" id="soft"> Softer light</label>
+      <label class="knob">Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">Double</option><option value="6">Fast</option></select></label>
+      <label class="knob">Show <select id="view"><option value="material">Materials</option><option value="heat">Heat</option><option value="squeeze">Squeeze</option><option value="hum">Hum</option></select></label>
+      <label class="knob">Countdown <select id="count"><option value="off">Off</option><option value="short" selected>Short</option><option value="full">Full</option></select></label>
+      <div class="desk-slot" id="desk-slot"></div>
     </div>
   </section>
 
@@ -68,7 +80,9 @@
     <label class="wide" id="mirror-row">Mirror <select id="mirror"><option value="1">Off</option><option value="2">Left and right</option><option value="4">Four ways</option><option value="8">Eight ways</option></select></label>
     <label class="tick" id="only-row"><input type="checkbox" id="only"> Only fill empty space</label>
     <div class="rest">
-      <div><span>Chain at rest</span><output id="rest-chain">0.00</output></div>
+      <div class="bench-meters" id="bench-meters">
+        <div class="meter"><div><span>Chain at rest</span><output id="rest-chain">0.00</output></div></div>
+      </div>
       <p id="rest-note"></p>
       <ul id="checks"></ul>
     </div>
@@ -78,25 +92,18 @@
       <p>Nudges the particles about. The same number always gives the same shot, and another gives a slightly different one.</p>
       <div class="row"><input type="number" id="seed" aria-label="Scatter number" min="0" max="999999" step="1"><button type="button" id="reseed">Random</button></div>
     </details>
-    <details class="check">
-      <summary>Keys</summary>
-      <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
-      <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. The square bracket keys or the mouse wheel change the brush width, M changes the mirror and K keeps marks to empty space.</p>
-    </details>
-    <details class="check">
-      <summary>Speed check</summary>
-      <p>Fires this design ten times without drawing it, then compares the results.</p>
-      <button type="button" id="check">Run speed check</button>
-      <pre id="check-out" aria-live="polite"></pre>
-    </details>
   </section>
 
   <section class="readings" aria-labelledby="readings-title">
-    <h2 id="readings-title">Readings</h2>
-    <div class="dial"><div><span>Chain</span><output id="chain">0.00</output></div><canvas id="g-chain"></canvas><p id="rest"></p></div>
-    <div class="dial"><div><span>Core squeeze</span><output id="squeeze">1.00</output></div><canvas id="g-squeeze"></canvas></div>
-    <div class="dial"><div><span>Score</span><output id="score">0.0</output></div><canvas id="g-score"></canvas></div>
+    <h2 class="hidden" id="readings-title">Readings</h2>
+    <div class="dials" id="dials"></div>
+    <div class="recorder" id="recorder"></div>
+    <ul class="annunciator" id="annunciator" aria-label="Events in this shot"></ul>
     <article class="report" id="report" aria-live="polite"></article>
+    <div class="after row" id="after">
+      <button type="button" id="report-open">Full report</button>
+      <button type="button" id="compare-open">Compare</button>
+    </div>
   </section>
 </main>
 
@@ -116,6 +123,28 @@
   <div class="row"><input id="share-link" aria-label="Link to this design" readonly><button type="button" id="share-copy">Copy link</button></div>
   <p id="share-long" hidden></p>
   <p id="share-said" role="status"></p>
+</dialog>
+<dialog id="settings" class="small" aria-labelledby="settings-title">
+  <div class="library-head"><h2 id="settings-title">Settings</h2><button type="button" class="close">Close</button></div>
+  <div class="fields">
+    <label>Room lights <select id="lights"><option value="auto">Dim for each shot</option><option value="on">Always on</option><option value="off">Always dim</option></select></label>
+    <label>Detail <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+    <label class="tick"><input type="checkbox" id="haze" checked> Chain haze behind the particles</label>
+    <label class="tick"><input type="checkbox" id="soft"> Softer light in bright moments</label>
+  </div>
+  <div id="settings-slot"></div>
+  <section class="check">
+    <h3>Keys</h3>
+    <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
+    <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. The square bracket keys or the mouse wheel change the brush width, M changes the mirror and K keeps marks to empty space.</p>
+  </section>
+  <section class="check">
+    <h3>Speed check</h3>
+    <p>Fires this design ten times without drawing it, then compares the results.</p>
+    <button type="button" id="check">Run speed check</button>
+    <pre id="check-out" aria-live="polite"></pre>
+  </section>
+  <p class="invented">Every material, number and reading in this game is invented. None of them describes a real material or device.</p>
 </dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>

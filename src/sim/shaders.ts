@@ -31,7 +31,7 @@ const HUM_SPEED: f32 = 4.0;
 const HUM_HEAT: f32 = 0.05;
 const SING: f32 = 7.0;
 const PULL: f32 = 0.001;
-const LANTERN_HOT: f32 = 1.5;
+const LANTERN_HOT: f32 = 0.5;
 const BEAT: f32 = ${BEAT}.0;
 
 struct Params {
@@ -50,8 +50,8 @@ struct Params {
 }
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
-// One coarse cell of the hum: height, speed and smoothed loudness.
-struct Hum { u: f32, v: f32, loud: f32, pad: f32 }
+// One coarse cell of the hum: height, speed and smoothed loudness. Then how warm the material there is.
+struct Hum { u: f32, v: f32, loud: f32, warm: f32 }
 struct Globals {
   time: f32, dt: f32, level: f32, chain: f32,
   made: f32, stopAt: f32, done: u32, step: u32,
@@ -173,12 +173,14 @@ const gather = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl
 ${hum ? `
 @group(0) @binding(12) var<storage, read_write> stir: array<atomic<i32>>;
 @group(0) @binding(13) var<storage, read> hum: array<Hum>;
-fn listen(pos: vec2f) -> f32 {
+// Loudness and warmth at a place.
+fn listen(pos: vec2f) -> vec2f {
   let q = clamp(pos * 0.5 - 0.5, vec2f(0.0), vec2f(f32(M) - 1.001));
   let b = vec2i(q);
   let f = q - vec2f(b);
   let i = b.y * M + b.x;
-  return mix(mix(hum[i].loud, hum[i + 1].loud, f.x), mix(hum[i + M].loud, hum[i + M + 1].loud, f.x), f.y);
+  let a = hum[i]; let b1 = hum[i + 1]; let c = hum[i + M]; let d = hum[i + M + 1];
+  return mix(mix(vec2f(a.loud, a.warm), vec2f(b1.loud, b1.warm), f.x), mix(vec2f(c.loud, c.warm), vec2f(d.loud, d.warm), f.x), f.y);
 }
 ` : ''}
 fn sampleChain(pos: vec2f) -> f32 {
@@ -226,7 +228,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       }
       let was = p.burned;
 ${hum ? `
-      let loud = listen(p.pv.xy);
+      let around = listen(p.pv.xy);
+      let loud = around.x;
+      // Heat creeps toward whatever is next to it, faster in some materials than in others.
+      p.heat += (around.y - p.heat) * (1.0 - exp(-dt * mats[id].g.w));
       let kind = u32(mats[id].c.w);
       // Whatever is soaked up from the hum, or lost to thickness, becomes heat.
       p.heat += dt * HUM_HEAT * mats[id].f.y * loud;
@@ -249,7 +254,7 @@ ${hum ? `
           p.burned = min(was + dt * d.z * want, 1.0) * exp(-dt * hot);
         }
         // Twice as far from the middle means twice the pull, so every piece gets there together.
-        if (G.holding > 0.0) { v += dt * PULL * mats[id].f.w * (1.0 - was) * (G.middle - p.pv.xy); }
+        if (id == 15u && G.holding > 0.0) { v += dt * PULL * (1.0 - was) * (G.middle - p.pv.xy); }
       }
 ` : ''}
       if (id == 4u) {
@@ -296,14 +301,15 @@ ${hum ? `
   let mass = density(id) / P.perCell * 0.25;
   let part = vec3f(mats[id].b.y * (1.0 - p.burned), mats[id].b.z${hum ? ' * mix(1.0, mats[id].d.w, p.burned)' : ''}, mats[id].b.w) * mass;
   ${hum ? `// The same for the hum: slowing, soaking up and singing.
-  let live = mats[id].f.xyz * vec3f(1.0, 1.0, p.burned) * (0.25 / P.perCell);
+  let live = vec3f(mix(mats[id].f.x, mats[id].f.w, p.burned * p.burned), mats[id].f.y, mats[id].f.z * p.burned) * (0.25 / P.perCell);
+  let carry = mats[id].g.w * mass * vec2f(min(p.heat, 100.0 / max(mats[id].g.w, 0.001)), 1.0);
   if (id == 15u) {
     let held = 64.0 * (1.0 - p.burned);
     atomicAdd(&tally[20], u32(round(p.pv.x * held)));
     atomicAdd(&tally[21], u32(round(p.pv.y * held)));
     atomicAdd(&tally[22], u32(round(held)));
   }
-  if (id == 14u) { atomicAdd(&tally[18], u32(round(min(listen(p.pv.xy), 20.0) * 256.0))); }` : ''}
+  if (id == 14u) { atomicAdd(&tally[18], u32(round(min(listen(p.pv.xy).x, 20.0) * 256.0))); }` : ''}
   let q = p.pv.xy * 0.5 - 0.5;
   let b = vec2i(floor(q));
   let f = q - vec2f(b);
@@ -316,10 +322,12 @@ ${hum ? `
       atomicAdd(&coarse[n], i32(round(part.x * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 1], i32(round(part.y * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 2], i32(round(part.z * w * COARSE_FIX)));
-      ${hum ? `let s = (c.y * M + c.x) * 3;
+      ${hum ? `let s = (c.y * M + c.x) * 5;
       atomicAdd(&stir[s], i32(round(live.x * w * COARSE_FIX)));
       atomicAdd(&stir[s + 1], i32(round(live.y * w * COARSE_FIX)));
-      atomicAdd(&stir[s + 2], i32(round(live.z * w * COARSE_FIX)));` : ''}
+      atomicAdd(&stir[s + 2], i32(round(live.z * w * COARSE_FIX)));
+      atomicAdd(&stir[s + 3], i32(round(carry.x * w * 65536.0)));
+      atomicAdd(&stir[s + 4], i32(round(carry.y * w * 65536.0)));` : ''}
     }
   }
 }
@@ -348,9 +356,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let x = i32(gid.x);
   let y = i32(gid.y);
   let i = y * M + x;
-  let slow = f32(atomicExchange(&stir[i * 3], 0)) / COARSE_FIX;
-  let muffle = f32(atomicExchange(&stir[i * 3 + 1], 0)) / COARSE_FIX;
-  let sing = f32(atomicExchange(&stir[i * 3 + 2], 0)) / COARSE_FIX;
+  let slow = f32(atomicExchange(&stir[i * 5], 0)) / COARSE_FIX;
+  let muffle = f32(atomicExchange(&stir[i * 5 + 1], 0)) / COARSE_FIX;
+  let sing = f32(atomicExchange(&stir[i * 5 + 2], 0)) / COARSE_FIX;
+  let heat = f32(atomicExchange(&stir[i * 5 + 3], 0));
+  let carriers = f32(atomicExchange(&stir[i * 5 + 4], 0));
+  hum[i].warm = heat / max(carriers, 1.0);
   let around = at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1);
   let speed = 0.5 * HUM_SPEED / (1.0 + slow);
   // The rim of the board swallows the hum, so nothing comes back from the edge.
@@ -494,7 +505,7 @@ fn main() {
 `;
 
 export const drawParticlesWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -528,7 +539,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   // Stretched material is drawn bigger and fainter, so a burst reads as glowing gas.
   let swell = 1.0 + gas * clamp(sqrt(p.volume) - 1.0, 0.0, 2.2);
   let size = (select(0.64, 0.86, P.perCell == 2.0) + 0.35 * gas) * swell / sqrt(P.perCell);
-  let at = (p.pv.xy + corner * size) / f32(N) * 2.0 - 1.0;
+  let at = (p.pv.xy - view.back * p.pv.zw + corner * size) / f32(N) * 2.0 - 1.0;
   out.at = vec4f(at.x * view.zoom, -at.y * view.zoom, 0.0, 1.0);
   if ((p.tag & DEAD) != 0u) { out.at = vec4f(2.0, 2.0, 0.0, 1.0); }
   out.uv = corner;
@@ -563,7 +574,7 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const drawHazeWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
 @group(0) @binding(11) var<uniform> view: View;
 

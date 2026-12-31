@@ -148,13 +148,14 @@ describe('stored designs', () => {
     cells[33000] = MAT.foam;
     expect(packCells(cells)).toBe('AICBAgEDAGUHAQCX_gE');
     expect(unpackCells('AICBAgEDAGUHAQCX_gE')).toEqual(cells);
-    expect(MAT).toEqual({ void: 0, core: 1, shell: 2, mirror: 3, charge: 4, fuel: 5, sponge: 6, foam: 7 });
+    expect(MAT).toEqual({ void: 0, core: 1, shell: 2, mirror: 3, charge: 4, fuel: 5, sponge: 6, foam: 7,
+      wax: 8, clay: 9, bell: 10, echo: 11, lens: 12, hush: 13, lantern: 14, lode: 15 });
   });
 
   it('are refused when damaged', () => {
     const good = toFile(PRESETS[0].design);
     for (const bad of [null, 3, {}, { ...good, version: 2 }, { ...good, cells: good.cells.slice(0, -6) }, { ...good, cells: '!!' }, { ...good, cells: '' }, { ...good, cells: 'A'.repeat(1e6) },
-      { ...good, cells: 'CYCABA' }, { ...good, cells: 'AP____8P' }, { ...good, sparks: [[1]] }, { ...good, sparks: [[NaN, 2]] }, { ...good, sparks: Array(65).fill([1, 1]) }]) {
+      { ...good, cells: 'EICABA' }, { ...good, cells: 'AP____8P' }, { ...good, sparks: [[1]] }, { ...good, sparks: [[NaN, 2]] }, { ...good, sparks: Array(65).fill([1, 1]) }]) {
       expect(() => fromFile(bad)).toThrow();
     }
   });
