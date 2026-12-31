@@ -15,9 +15,11 @@
     "test:share": "node test/share.mjs",
     "test:effects": "node test/effects.mjs",
     "test:missions": "node test/missions.mjs",
+    "test:rooms": "node test/rooms.mjs",
     "test:console": "node test/console.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
@@ -27,6 +29,7 @@
   },
   "dependencies": {
     "@fontsource/courier-prime": "^6.0.1",
-    "@fontsource/national-park": "^6.0.2"
+    "@fontsource/national-park": "^6.0.2",
+    "three": "^0.188.0"
   }
 }

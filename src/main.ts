@@ -18,6 +18,7 @@ import { events, type Game } from './game';
 import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
 import { explain } from './report';
+import { setUpRooms } from './rooms/index';
 import { Session } from './session';
 import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
 import { MAT, MATERIALS } from './sim/materials';
@@ -381,6 +382,7 @@ async function start() {
     gone: async () => opened(await session.openNew(PRESETS[0].design)),
   });
   setUpSharing(game);
+  setUpRooms(game);
   if (!await receiveLinks(game).open()) opened(await session.restore());
   $('designs').onclick = () => { library.show().catch(console.error); };
   $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
