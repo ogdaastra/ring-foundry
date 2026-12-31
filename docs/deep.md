@@ -1,0 +1,57 @@
+# The deep rules
+
+Everything here is invented and unitless. The rules were made up so that things on the board act on each other in ways you can work out and use. Nothing in them describes a real material or device.
+
+A design uses these rules when it has any material numbered 16 or higher, or when its **Deep rules** box is ticked. Starters and new boards have it ticked. Missions, orders, and older saves and links do not, so they give exactly the same shots as before. The deep rules come on top of the ones in [hum.md](hum.md).
+
+| File | What it holds |
+|---|---|
+| `src/sim/deep.ts` | One row for each material: what it feels, how it changes, what it gives off |
+| `src/sim/deep-shaders.ts` | The passes that run those rows |
+
+## Five things that spread
+
+| What | How it moves | Who gives it | Who stops or takes it |
+|---|---|---|---|
+| Fumes: damp, sour and spores | Drift, spread out slowly, and get dragged by whatever moves | Ice, water, moss, puffballs, vinegar, chalk, fires | Salt drinks damp, chalk drinks sour, yeast drinks spores |
+| Current | Runs from a jar to a stake through anything that carries it | Jar, lit suncloth | Gaps, dry salt, rust, a blown fuse |
+| Pull | Fades with distance | Magnet, live coil | Heat stops a magnet |
+| Light | Fades with distance | Glowing filament, fires, lit lanterns | Most solid things. Glass, ice and water let it through |
+| Heat | Passes between neighbours | Fires, current, bending, bursts | Brick. Damp air cools things a little |
+
+They live on the same 128 by 128 grid as the hum. Current, pull and light settle toward balance over a few steps, so a long wire takes a moment to come alive.
+
+## Bodies
+
+With these rules a layer can hold its shape. It has a stiffness, a grip against being pulled apart, and a limit. Past its limit it stays bent, which warms it, or it cracks for good. Cracked pieces lose their strength and carry less current. Heat softens iron, copper, shell, tar and others.
+
+## One rule for changing
+
+Every changing material adds up what it feels, each sense with its own weight, and turns once the total passes `at`. The senses are heat, damp, sour, spore, flow (current), chain, crack and light. A weight below zero holds it back, which is how damp keeps tinder from catching.
+
+- `back` follows both ways: salt, filament, magnet, suncloth.
+- `once` is used up: ice, water, iron, coal, tar, tinder, vinegar, chalk, copper, puffball, jar, fuse, witness.
+- `grow` spreads and dies back when hot: moss, yeast.
+
+Turning can give or take heat, swell the piece, and let fumes go. Those are felt by the neighbours, and that is where long chains of events come from. Nothing is scripted.
+
+## Limits to keep
+
+- What the core gives off never pushes on anything. The witness only notices that a chain went by.
+- Charge still burns at one speed, from sparks only. Current does not light it.
+- Numbers are chosen for play. Do not replace them with real ones.
+
+## Readings
+
+Shots with the deep rules add these to each step. Other shots leave them out.
+
+| Field | Meaning |
+|---|---|
+| a material's own name, such as `ice` | Share of it that has turned, from 0 to 1 |
+| `cracked` | Average crack in everything breakable |
+| `light`, `flow` | Brightest light and strongest current anywhere |
+| `damp`, `sour`, `spore` | Average fumes over the board |
+
+## Checking
+
+`npm run test:deep` plays a small set-up for each promise. Add names to run only some. After any change in `src/sim`, also compare the fingerprints of the six original starters, which must not move.

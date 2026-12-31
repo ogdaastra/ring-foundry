@@ -60,7 +60,7 @@
       <div class="guard"><button type="button" class="fire" id="fire" disabled>Fire</button></div>
       <button type="button" id="pause" disabled>Pause</button>
       <label class="knob">Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">Double</option><option value="6">Fast</option></select></label>
-      <label class="knob">Show <select id="view"><option value="material">Materials</option><option value="heat">Heat</option><option value="squeeze">Squeeze</option><option value="hum">Hum</option><option value="shock">Shock</option></select></label>
+      <label class="knob">Show <select id="view"><option value="material">Materials</option><option value="heat">Heat</option><option value="squeeze">Squeeze</option><option value="hum">Hum</option><option value="shock">Shock</option><option value="strain">Bending</option><option value="air">Fumes</option><option value="current">Current</option><option value="light">Light</option><option value="pull">Pull</option></select></label>
       <label class="knob">Countdown <select id="count"><option value="off">Off</option><option value="short" selected>Short</option><option value="full">Full</option></select></label>
       <div class="desk-slot" id="desk-slot"></div>
     </div>
@@ -68,6 +68,7 @@
 
   <section class="bench" aria-label="Materials and options">
     <h2>Material</h2>
+    <div class="shelves" id="shelves" role="group" aria-label="Kind of material"></div>
     <div class="palette" id="palette" role="group" aria-label="Material"></div>
     <p class="note" id="material-note"></p>
     <h2 id="tool-title"></h2>
@@ -83,6 +84,10 @@
       <div class="bench-meters" id="bench-meters"></div>
       <p id="rest-note"></p>
       <ul id="checks"></ul>
+    </div>
+    <div id="deep-row">
+      <label class="tick"><input type="checkbox" id="deep"> Deep rules</label>
+      <p class="note" id="deep-note"></p>
     </div>
     <article class="report" id="last"></article>
     <details class="check" id="scatter">

@@ -1,3 +1,5 @@
+import { MAT_SLOTS } from './materials';
+
 /**
  * The simulation, in WGSL. One step is:
  *   scatter  particles push their weight and motion onto the grid
@@ -5,6 +7,7 @@
  *   gather   particles read velocities back, move, heat up and burn
  *   prepare, sweepRed, sweepBlack, tally   the chain reaction spreads on a coarser grid
  *   ripple, settle   the hum moves on (only in designs with a material from the hum set)
+ *   weave, brew, thread   the deep rules, in deep-shaders.ts (only in designs that use them)
  *   control  picks the next time step and logs one row of readings
  *
  * All sums over particles use whole numbers. Whole-number addition gives the
@@ -15,12 +18,12 @@ export const M = 128;
 export const MAX_STEPS = 6000;
 export const SWEEPS = 6;
 /** Totals gathered each step, and vec4f per logged step. */
-export const TALLIES = 24;
-export const LOG_VECS = 5;
+export const TALLIES = 56;
+export const LOG_VECS = 13;
 /** Angle the bells' beat turns through per unit of time. */
 export const BEAT = 2;
 
-const common = /* wgsl */ `
+export const common = /* wgsl */ `
 const N: i32 = ${N};
 const M: i32 = ${M};
 const MAX_STEPS: u32 = ${MAX_STEPS}u;
@@ -46,7 +49,7 @@ struct Params {
   burstTime: f32,
   hold: f32,
   cooling: f32,
-  pad1: f32,
+  deep: f32,
 }
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
@@ -60,10 +63,10 @@ struct Globals {
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, ${MAT_SLOTS}>;
 `;
 
-const helpers = /* wgsl */ `
+export const helpers = /* wgsl */ `
 fn weights(fx: vec2f) -> array<vec2f, 3> {
   let a = 1.5 - fx;
   let b = fx - 1.0;
@@ -89,7 +92,10 @@ fn drag(id: u32, turned: f32, volume: f32, dt: f32) -> f32 {
 }
 `;
 
-const scatter = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
+/** `deep` holds the declarations and the extra push of the deep rules, when a design uses them. */
+export const scatter = (hum: boolean, deep?: { types: string; push: string }) => common + helpers + (hum ? thick : '') + (deep ? `${deep.types}
+@group(0) @binding(16) var<storage, read> strain: array<vec4f>;
+` : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -104,7 +110,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let mass = rho0 / P.perCell;
   let rho = rho0 / p.volume;
   let solid = select(1.0, 1.0 - p.burned, id == 4u);
-  var pressure = squeeze(id, p.volume) * solid + mats[id].a.w * rho * p.heat;
+  var pressure = squeeze(id, p.volume${deep ? ' / size(id, p.burned)' : ''}) * solid + mats[id].a.w * rho * p.heat;
   // Extra resistance while being squeezed fast keeps shock fronts smooth.
   let spread = p.C.x + p.C.w;
   if (spread < 0.0) {
@@ -113,11 +119,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     pressure += rho * (1.5 * spread * spread - 0.5 * sound * spread);
   }
   let push = 4.0 * G.dt * (p.volume / P.perCell) * pressure;
-  let affine = mat2x2f(
+${deep ? deep.push : ''}  let affine = mat2x2f(
     vec2f(mass * p.C.x + push, mass * p.C.y),
     vec2f(mass * p.C.z, mass * p.C.w + push),
   )${hum ? ` - mass * drag(id, p.burned, p.volume, G.dt)
-    * mat2x2f(p.C.x, 0.5 * (p.C.y + p.C.z), 0.5 * (p.C.y + p.C.z), p.C.w)` : ''};
+    * mat2x2f(p.C.x, 0.5 * (p.C.y + p.C.z), 0.5 * (p.C.y + p.C.z), p.C.w)` : ''}${deep ? ' + whole' : ''};
   let base = vec2i(p.pv.xy - 0.5);
   let fx = p.pv.xy - vec2f(base);
   let w = weights(fx);
@@ -283,7 +289,7 @@ ${hum ? `
 
   if (id == 1u) { atomicAdd(&tally[1], u32(round(p.burned * 4096.0))); }
   if (id == 5u) { atomicAdd(&tally[2], u32(round(p.burned * 4096.0))); }
-  ${hum ? 'if (id >= 8u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
+  ${hum ? 'if (id >= 8u && id < 16u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
   if ((p.tag & DEAD) != 0u) { return; }
 
   let sound = sqrt(mats[id].a.y * pow(min(p.volume, 1.0), -mats[id].a.z) / density(id)
@@ -490,6 +496,15 @@ fn main() {
   log[row + 2u] = vec4f(cx / alive, cy / alive, fastest, alive);
   log[row + 3u] = vec4f(take(10u), take(11u), take(12u), take(16u)) / 4096.0;
   log[row + 4u] = vec4f(take(17u) / 4096.0, take(18u) / 256.0, take(19u) / 1024.0 / f32(M * M), 0.0);
+  if (P.deep == 1.0) {
+    for (var i = 0u; i < 6u; i++) {
+      let t = 24u + i * 4u;
+      log[row + 5u + i] = vec4f(take(t), take(t + 1u), take(t + 2u), take(t + 3u)) / 4096.0;
+    }
+    let cracked = take(48u) / 4096.0;
+    log[row + 11u] = vec4f(cracked / max(take(49u), 1.0), take(50u) / 1024.0, take(51u) / 1024.0, take(52u) / 1024.0 / f32(M * M));
+    log[row + 12u] = vec4f(take(53u), take(54u), 0.0, 0.0) / 1024.0 / f32(M * M);
+  }
   G.step += 1u;
 
   // Stop a little after a real burst, or when time runs out on a dud.
@@ -508,6 +523,7 @@ export const drawParticlesWGSL = common + /* wgsl */ `
 struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
+@group(0) @binding(16) var<storage, read> strain: array<vec4f>;
 
 struct Out {
   @builtin(position) at: vec4f,
@@ -549,6 +565,12 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     out.colour = ramp(log2(1.0 / p.volume + 1.0) / 3.6);
   } else if (view.mode == 3.0) {
     out.colour = mats[id].c.xyz * 0.22 + mats[id].g.xyz * 0.7 * select(0.0, p.burned, id >= 8u);
+  } else if (view.mode == 4.0) {
+    // Bent pieces warm up in colour, and cracked ones go pale.
+    let s = strain[i];
+    out.colour = mix(mats[id].c.xyz * 0.25 + ramp(length(s.xy) * 9.0) * smoothstep(0.002, 0.02, length(s.xy)), vec3f(0.92, 0.95, 1.0), s.z * 0.85);
+  } else if (view.mode > 4.0) {
+    out.colour = mix(mats[id].c.xyz, mats[id].g.xyz, p.burned * f32(id >= 8u)) * 0.26;
   } else {
     let hot = mix(vec3f(1.0, 0.66, 0.36), vec3f(1.0, 0.95, 0.86), smoothstep(0.35, 0.9, warm));
     var base = select(mats[id].c.xyz, mix(mats[id].c.xyz, mats[id].g.xyz, p.burned), id >= 8u);

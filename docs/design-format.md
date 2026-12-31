@@ -20,6 +20,7 @@ Saves use this format now. Missions, sandbox and share links should use it too. 
 | `seed` | Whole number that sets the tiny scatter of particles. The same drawing and seed always build the same particles |
 | `cells` | The 256 by 256 board, packed as described below |
 | `sparks` | Up to 64 positions as `[x, y]`, in sixteenths of a cell from the top left corner. Divide by 16 to get cells |
+| `deep` | Only there, as `true`, when the design asks for the deep rules in `docs/deep.md`. Pages from before it existed ignore it |
 
 ## Cells
 
@@ -40,6 +41,18 @@ The bytes are then written as base64url with no padding. The runs must add up to
 | 9 | Clay | 13 | Hush |
 | 10 | Bell | 14 | Lantern |
 | 11 | Echo | 15 | Lodestone |
+| 16 | Glass | 28 | Tinder |
+| 17 | Iron | 29 | Vinegar |
+| 18 | Rubber | 30 | Chalk |
+| 19 | Brick | 31 | Copper |
+| 20 | Ice | 32 | Jar |
+| 21 | Water | 33 | Filament |
+| 22 | Salt | 34 | Stake |
+| 23 | Moss | 35 | Coil |
+| 24 | Puffball | 36 | Magnet |
+| 25 | Yeast | 37 | Fuse |
+| 26 | Coal | 38 | Suncloth |
+| 27 | Tar | 39 | Witness |
 
 Material may only sit within 92 cells of the centre. `fromFile` empties any cell outside that.
 

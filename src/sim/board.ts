@@ -23,6 +23,8 @@ export interface Drawing {
 export interface Design extends Drawing {
   name: string;
   seed: number;
+  /** Runs the deep rules even without a material that needs them. */
+  deep?: boolean;
 }
 
 export type Quality = 'low' | 'medium' | 'high';

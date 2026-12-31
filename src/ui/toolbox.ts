@@ -1,7 +1,8 @@
 import type { Editor } from '../draw/editor';
 import { swatch } from '../draw/paint';
 import type { Mirror, Tool } from '../draw/strokes';
-import { MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
+import { DEEP_NAMES } from '../sim/deep';
+import { GROUPS, MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
   { id: 'ring', label: 'Ring', key: 'r', how: 'Press where the ring starts and drag to where it ends. Rings always share the centre of the board.',
@@ -26,12 +27,16 @@ export interface Kit { materials: MaterialName[]; tools: Tool[] }
 export class Toolbox {
   private tools = new Map<Tool, HTMLButtonElement>();
   private swatches = new Map<number, HTMLButtonElement>();
+  private shelves = new Map<string, HTMLButtonElement>();
+  /** The group of materials on show. A mission's few materials are shown together instead. */
+  private shelf = GROUPS[0].title;
   private size = document.getElementById('size') as HTMLInputElement;
   private mirror = document.getElementById('mirror') as HTMLSelectElement;
   private only = document.getElementById('only') as HTMLInputElement;
   /** What to go back to when a material is picked while placing sparks. */
   private drawingTool: Tool = 'ring';
   private kit: Kit | null = null;
+  private shown = 0;
   private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });
 
   constructor(private editor: Editor) {
@@ -48,6 +53,8 @@ export class Toolbox {
     this.swatches.set(0, this.button('<i></i>', 'Erase', 'Erase (E)', () => this.take(0)));
     document.getElementById('palette')!.append(...this.swatches.values());
     document.getElementById('palette')!.after(this.stores);
+    for (const { title, names } of GROUPS) this.shelves.set(title, this.button('', title, names.map((n) => MATERIALS[n].label).join(', '), () => { this.shelf = title; this.show(); }));
+    document.getElementById('shelves')!.append(...this.shelves.values());
     const { settings } = editor;
     this.size.oninput = () => editor.resizeBrush(+this.size.value - settings.size);
     this.mirror.onchange = () => { settings.mirror = +this.mirror.value as Mirror; this.show(); };
@@ -70,8 +77,8 @@ export class Toolbox {
   limit(kit: Kit | null) {
     this.kit = kit;
     for (const [id, b] of this.tools) b.hidden = !this.hasTool(id);
-    for (const [id, b] of this.swatches) b.hidden = !this.hasMaterial(id);
-    const more = MATERIAL_NAMES.filter((n) => !this.hasMaterial(MAT[n])).length;
+    const issued = MATERIAL_NAMES.filter((n) => !(DEEP_NAMES as MaterialName[]).includes(n));
+    const more = issued.filter((n) => !this.hasMaterial(MAT[n])).length;
     this.stores.hidden = !more;
     this.stores.textContent = `${more} more ${more === 1 ? 'material is' : 'materials are'} still in the stores. Missions issue them.`;
     const { settings } = this.editor;
@@ -94,12 +101,24 @@ export class Toolbox {
     if (!this.hasMaterial(material)) return;
     const { settings } = this.editor;
     settings.material = material;
+    this.reveal(material);
     if (settings.tool === 'spark' && material) settings.tool = this.drawingTool;
     this.show();
   }
 
+  /** Turns to the group that holds a material. */
+  private reveal(material: number) {
+    this.shelf = GROUPS.find((g) => g.names.some((n) => MAT[n] === material))?.title ?? this.shelf;
+  }
+
   show() {
     const { settings } = this.editor;
+    // Picking a material up from the board comes through here too.
+    if (settings.material !== this.shown) this.reveal(this.shown = settings.material);
+    document.getElementById('shelves')!.hidden = !!this.kit;
+    for (const [title, b] of this.shelves) b.setAttribute('aria-pressed', String(title === this.shelf));
+    const names = GROUPS.find((g) => g.title === this.shelf)!.names;
+    for (const [id, b] of this.swatches) b.hidden = !this.hasMaterial(id) || (!this.kit && !!id && !names.some((n) => MAT[n] === id));
     if (settings.tool !== 'spark') this.drawingTool = settings.tool;
     for (const [id, b] of this.tools) b.setAttribute('aria-pressed', String(id === settings.tool));
     for (const [id, b] of this.swatches) b.setAttribute('aria-pressed', String(id === settings.material));

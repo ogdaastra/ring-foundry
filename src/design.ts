@@ -14,6 +14,8 @@ export interface DesignFile {
   cells: string;
   /** Spark positions in sixteenths of a cell. */
   sparks: Spark[];
+  /** Only there when the design asks for the deep rules. */
+  deep?: true;
 }
 
 export const MAX_SPARKS = 64;
@@ -74,6 +76,7 @@ export function toFile(design: Design): DesignFile {
     seed: design.seed,
     cells: packCells(design.cells),
     sparks: design.sparks.map(([x, y]) => [Math.round(x * FINE), Math.round(y * FINE)]),
+    ...(design.deep ? { deep: true as const } : {}),
   };
 }
 
@@ -91,7 +94,7 @@ export function fromFile(data: unknown): Design {
     return [s[0] / FINE, s[1] / FINE];
   });
   const name = typeof f.name === 'string' ? f.name.trim().slice(0, MAX_NAME) : '';
-  return { name: name || 'Untitled', seed: Number.isInteger(f.seed) ? f.seed! >>> 0 : 1, cells, sparks };
+  return { name: name || 'Untitled', seed: Number.isInteger(f.seed) ? f.seed! >>> 0 : 1, cells, sparks, ...(f.deep === true ? { deep: true } : {}) };
 }
 
 export const emptyDesign = (name = 'Untitled'): Design => ({ name, seed: 1, cells: new Uint8Array(BOARD * BOARD), sparks: [] });

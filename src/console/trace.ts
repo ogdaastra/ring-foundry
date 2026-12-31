@@ -3,7 +3,7 @@ import { MAT, type MaterialName } from '../sim/materials';
 import type { Reading } from '../sim/sim';
 
 /** The quantities the console follows through a shot, one number per step. */
-export type Channel = 'chain' | 'squeeze' | 'reaction' | 'score' | 'drift' | 'speed' | 'heard' | 'glow';
+export type Channel = 'chain' | 'squeeze' | 'reaction' | 'score' | 'drift' | 'speed' | 'heard' | 'glow' | 'flow' | 'light' | 'fumes' | 'cracked';
 export type Trace = Record<Channel | 'time', number[]>;
 export type Point = Record<Channel | 'time', number>;
 
@@ -28,15 +28,41 @@ export const CHANNELS: Record<Channel, ChannelInfo> = {
   speed: { label: 'Fastest', means: 'Speed of the fastest particle, in cells per unit of time', min: 0, max: 40, places: 1 },
   heard: { label: 'Heard', means: 'How loud the hum is at the lanterns', min: 0, max: 6, places: 2 },
   glow: { label: 'Glow', means: 'How full of light the lanterns are. 1 is full', min: 0, max: 1, places: 2 },
+  flow: { label: 'Current', means: 'The strongest current anywhere. Filament glows at about 0.3', min: 0, max: 2, places: 2 },
+  light: { label: 'Light', means: 'The brightest light anywhere', min: 0, max: 4, places: 2 },
+  fumes: { label: 'Fumes', means: 'Damp, sour fume and spores in the air, averaged over the board', min: 0, max: 4, places: 1 },
+  cracked: { label: 'Cracked', means: 'How cracked the breakable pieces are. 1 is all to bits', min: 0, max: 1, places: 2 },
 };
 export const CHANNEL_NAMES = Object.keys(CHANNELS) as Channel[];
 
-/** What to show for a design. The last two only mean something with lanterns on the board. */
-export const channelsFor = (cells: Uint8Array): Channel[] => (cells.includes(MAT.lantern) ? CHANNEL_NAMES : CHANNEL_NAMES.slice(0, 6));
-/** The six dials. Lanterns take the place of the two that matter least. */
-export const dialsFor = (cells: Uint8Array): Channel[] => (cells.includes(MAT.lantern) ? ['chain', 'squeeze', 'reaction', 'score', 'heard', 'glow'] : CHANNEL_NAMES.slice(0, 6));
+const any = (cells: Uint8Array, names: MaterialName[]) => names.some((n) => cells.includes(MAT[n]));
+/** Channels past the first six, which only mean something with the right things on the board. */
+const extras = (cells: Uint8Array): Channel[] => [
+  ...(any(cells, ['lantern']) ? ['heard', 'glow'] as const : []),
+  ...(any(cells, ['jar', 'suncloth']) ? ['flow'] as const : []),
+  ...(any(cells, ['filament', 'coal', 'tar', 'tinder']) ? ['light'] as const : []),
+  ...(any(cells, ['ice', 'water', 'moss', 'puffball', 'coal', 'tar', 'vinegar', 'chalk']) ? ['fumes'] as const : []),
+  ...(any(cells, BREAKABLE) ? ['cracked'] as const : []),
+];
+/** The breakable materials that are only ever used with the deep rules. */
+const BREAKABLE: MaterialName[] = ['glass', 'brick', 'ice', 'salt', 'puffball', 'coal', 'chalk', 'jar', 'magnet', 'witness'];
 
-export const emptyTrace = (): Trace => ({ time: [], chain: [], squeeze: [], reaction: [], score: [], drift: [], speed: [], heard: [], glow: [] });
+/** What to show for a design. */
+export const channelsFor = (cells: Uint8Array): Channel[] => [...CHANNEL_NAMES.slice(0, 6), ...extras(cells)];
+/** The lanes of the chart recorder. Without core there is no chain to follow. */
+export const lanesFor = (cells: Uint8Array): Channel[] => {
+  const more = extras(cells);
+  return cells.includes(MAT.core) || !more.some((c) => c !== 'heard' && c !== 'glow') ? ['chain', 'squeeze', 'reaction', 'score', ...more.slice(0, 3)] : ['speed', ...more];
+};
+/** The six dials. What a design is really about takes the place of what matters least. */
+export const dialsFor = (cells: Uint8Array): Channel[] => {
+  const more = extras(cells);
+  const main: Channel[] = ['chain', 'squeeze', 'reaction', 'score'];
+  const all: Channel[] = lanesFor(cells)[0] === 'speed' ? [...more, 'speed', ...main] : [...main, ...more, 'drift', 'speed'];
+  return all.slice(0, 6);
+};
+
+export const emptyTrace = (): Trace => ({ time: [], chain: [], squeeze: [], reaction: [], score: [], drift: [], speed: [], heard: [], glow: [], flow: [], light: [], fumes: [], cracked: [] });
 
 /** The reaction level is a natural logarithm that starts here. */
 const FLOOR = -26;
@@ -45,6 +71,7 @@ export function pointOf(r: Reading, start: Reading, score: (r: Reading) => numbe
   return {
     time: r.time, chain: r.chain, squeeze: r.squeeze, reaction: Math.max(0, (r.level - FLOOR) / Math.LN10),
     score: score(r), drift: Math.hypot(r.x - start.x, r.y - start.y), speed: r.fastest, heard: r.heard, glow: r.glow,
+    flow: r.flow ?? 0, light: r.light ?? 0, fumes: 100 * ((r.damp ?? 0) + (r.sour ?? 0) + (r.spore ?? 0)), cracked: r.cracked ?? 0,
   };
 }
 
@@ -75,7 +102,8 @@ export function thin(trace: Trace, most = 300): Trace {
   return Object.fromEntries(Object.entries(trace).map(([k, v]) => [k, picks.map((i) => Math.round(v[i] * 1000) / 1000)])) as Trace;
 }
 
-export type EventName = 'lit' | 'through' | 'squeezed' | 'growing' | 'reacting' | 'fuel' | 'drifting' | 'dying' | 'apart' | 'ringing' | 'glowing' | 'runny' | 'set' | 'loose';
+export type EventName = 'lit' | 'through' | 'squeezed' | 'growing' | 'reacting' | 'fuel' | 'drifting' | 'dying' | 'apart' | 'ringing' | 'glowing' | 'runny' | 'set' | 'loose'
+  | 'live' | 'shining' | 'burning' | 'steaming' | 'melted' | 'rusted' | 'grown' | 'burst' | 'broken' | 'tripped' | 'noticed';
 
 /** Levels at which the event lamps come on. */
 export const LEVELS = { squeezed: 1.2, reacting: 0.002, fuel: 0.01, drifting: 1, apart: 0.5, ringing: 0.05, most: 0.5 };
@@ -96,6 +124,17 @@ export function lampsAt(r: Reading, p: Point, before: { grew: boolean }, amounts
     apart: amounts.core > 0 && p.squeeze < LEVELS.apart,
     ringing: r.ringing >= LEVELS.ringing,
     glowing: r.glow >= LEVELS.most,
+    live: p.flow >= 0.15,
+    shining: p.light >= 0.4,
+    burning: Math.max(r.coal ?? 0, r.tar ?? 0, r.tinder ?? 0) >= 0.1,
+    steaming: (r.water ?? 0) >= 0.1,
+    melted: (r.ice ?? 0) >= LEVELS.most,
+    rusted: (r.iron ?? 0) >= 0.25,
+    grown: Math.max(r.moss ?? 0, r.yeast ?? 0) >= 0.25,
+    burst: (r.puffball ?? 0) >= 0.25,
+    broken: p.cracked >= 0.2,
+    tripped: (r.fuse ?? 0) >= LEVELS.most,
+    noticed: (r.witness ?? 0) >= LEVELS.most,
     runny: r.melted >= LEVELS.most,
     set: r.set >= LEVELS.most,
     loose: r.released >= LEVELS.most,
@@ -115,7 +154,7 @@ export function timeline(readings: Reading[], score: (r: Reading) => number, amo
   return [...seen].map(([name, time]) => ({ name, time })).sort((a, b) => a.time - b.time);
 }
 
-export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'green' | 'amber' | 'red'; only?: MaterialName }> = {
+export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'green' | 'amber' | 'red'; only?: MaterialName | MaterialName[] }> = {
   lit: { lamp: 'Charge burning', says: 'The sparks lit the charge', colour: 'amber' },
   through: { lamp: 'Burned through', says: 'The burn had reached the inside of the charge all round', colour: 'amber' },
   squeezed: { lamp: 'Core squeezed', says: 'The core was packed a fifth tighter than at rest', colour: 'green' },
@@ -130,4 +169,17 @@ export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'gr
   runny: { lamp: 'Wax runny', says: 'Half the wax had gone runny', colour: 'amber', only: 'wax' },
   set: { lamp: 'Clay set', says: 'Half the clay had set hard', colour: 'amber', only: 'clay' },
   loose: { lamp: 'Stones loose', says: 'Half the lodestone had let go', colour: 'amber', only: 'lode' },
+  live: { lamp: 'Current on', says: 'Current began to run', colour: 'green', only: ['jar', 'suncloth'] },
+  shining: { lamp: 'Shining', says: 'Something was giving off light', colour: 'green', only: ['filament', 'coal', 'tar', 'tinder'] },
+  burning: { lamp: 'On fire', says: 'A tenth of something had burned', colour: 'amber', only: ['coal', 'tar', 'tinder'] },
+  steaming: { lamp: 'Steam', says: 'A tenth of the water had boiled away', colour: 'amber', only: 'water' },
+  melted: { lamp: 'Ice melted', says: 'Half the ice had melted', colour: 'amber', only: 'ice' },
+  rusted: { lamp: 'Rusting', says: 'A quarter of the iron had rusted', colour: 'red', only: 'iron' },
+  grown: { lamp: 'Growing', says: 'A quarter of what can grow had grown', colour: 'green', only: ['moss', 'yeast'] },
+  burst: { lamp: 'Spores out', says: 'The puffballs burst', colour: 'amber', only: 'puffball' },
+  broken: { lamp: 'Breaking', says: 'The breakable pieces were a fifth cracked', colour: 'red', only: BREAKABLE },
+  tripped: { lamp: 'Fuse gone', says: 'Half the fuse had burned out', colour: 'red', only: 'fuse' },
+  noticed: { lamp: 'Chain seen', says: 'Half the witness had seen the chain go by', colour: 'green', only: 'witness' },
 };
+/** The lamps worth putting up for a design. */
+export const lampsFor = (cells: Uint8Array) => (Object.keys(EVENTS) as EventName[]).filter((name) => { const { only } = EVENTS[name]; return !only || any(cells, [only].flat()); });

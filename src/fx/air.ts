@@ -1,5 +1,6 @@
 import type { Reading, Simulator } from '../sim/sim';
 import { MAX_STEPS, N } from '../sim/shaders';
+import { MAT_SLOTS } from '../sim/materials';
 
 /**
  * The air above the board. The simulation itself moves only the materials, in
@@ -29,7 +30,7 @@ fn pressureOf(q: vec4f) -> f32 { return (GAMMA - 1.0) * (q.w - 0.5 * dot(q.yz, q
 /** Adds up weight, heat and smoke in each air cell. Whole numbers again, so replays match. */
 const matterWGSL = shared + /* wgsl */ `
 @group(0) @binding(0) var<uniform> P: Params;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, ${MAT_SLOTS}>;
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(3) var<storage, read> G: Globals;
 @group(0) @binding(4) var<storage, read_write> soup: array<atomic<i32>>;
@@ -42,7 +43,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if ((p.tag & 256u) != 0u) { return; }
   let id = p.tag & 255u;
   let mass = mats[id].a.x / P.perCell;
-  let smoke = select(select(0.15 * smoothstep(20.0, 200.0, p.heat), 0.0, id > 7u), 1.0, id == 4u) * p.burned;
+  let smoke = select(select(0.15 * smoothstep(20.0, 200.0, p.heat), select(0.0, 0.35, id == 26u || id == 27u), id > 7u), 1.0, id == 4u) * p.burned;
   atomicAdd(&sums[0], u32(mass * p.heat * 16.0));
   if (id == 4u) { atomicAdd(&sums[1], u32(mass * p.burned * 256.0)); }
   atomicMax(&sums[2], u32(p.heat * 16.0));

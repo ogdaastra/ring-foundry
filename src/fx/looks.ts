@@ -1,4 +1,5 @@
 import { N } from '../sim/shaders';
+import { MAT_SLOTS } from '../sim/materials';
 import { AIR, AIR_AT } from './air';
 
 /** Everything the picture depends on for one frame. The order matches `U` below. */
@@ -31,7 +32,7 @@ export const sparksWGSL = frame + /* wgsl */ `
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
 @group(0) @binding(0) var<uniform> U: Frame;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, ${MAT_SLOTS}>;
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 
 struct Out { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) light: vec3f }
@@ -62,6 +63,8 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   }
   // From id 8 up, burned means how far a piece has turned. Lanterns fill with light, and bells ring.
   if (id == 14u) { light += mats[id].g.xyz * p.burned * (1.1 + 0.3 * luck); }
+  // Coal, tar and tinder glow while they burn, unevenly, like embers.
+  if (id >= 26u && id <= 28u) { light += vec3f(1.3, 0.42, 0.09) * p.burned * (1.0 - p.burned) * (0.4 + 2.6 * luck * luck); }
   if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.2; }
   // Squeezed material that has not caught yet glows faintly in its own colour.
   light += mats[id].c.xyz * 0.05 * max(1.0 / p.volume - 1.6, 0.0);

@@ -210,7 +210,9 @@ try {
   const mine = await board();
   await button('Sandbox').click();
   await page.waitForFunction(() => document.querySelector('.mission').hidden);
-  check('the sandbox has every material', (await swatches()).length === await page.evaluate(() => Object.keys(window.ringFoundry.MATERIALS).length) + 1);
+  const found = new Set();
+  for (const shelf of await page.locator('#shelves button').all()) { await shelf.click(); for (const name of await swatches()) found.add(name); }
+  check('the sandbox has every material', found.size === await page.evaluate(() => Object.keys(window.ringFoundry.MATERIALS).length) + 1, `${found.size - 1} found`);
   check('the sandbox still has the player\'s own design', await page.locator('#name').inputValue() === 'Even squeeze' && (await board()).cells !== mine.cells);
   await button('Designs').click();
   await page.waitForSelector('[data-list=starters] li');

@@ -23,8 +23,9 @@ import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
 import { explain, suits } from './report';
 import { setUpRooms } from './rooms/index';
-import { Session } from './session';
+import { Session, starter } from './session';
 import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
+import { usesDeep } from './sim/deep';
 import { MAT, MATERIALS } from './sim/materials';
 import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
 import { receiveLinks, setUpSharing } from './share/share';
@@ -74,7 +75,7 @@ const game: Game = {
   show: async (next, keep) => opened(await session.openNew(next, keep)),
   save: () => session.saveOwn(editor.drawing),
   leave: async () => opened(await session.restore()),
-  limit: (kit, words = []) => { avoid = words; toolbox.limit(kit); showDrawing(); },
+  limit: (kit, words = []) => { avoid = words; $('deep-row').hidden = !!kit; toolbox.limit(kit); showDrawing(); },
 };
 
 const seedBox = $<HTMLInputElement>('seed');
@@ -91,8 +92,28 @@ function reseed(seed: number) {
 seedBox.onchange = () => reseed(Math.min(999_999, Math.max(0, Math.round(seedBox.valueAsNumber || 0))));
 $('reseed').onclick = () => reseed(Math.floor(Math.random() * 1_000_000));
 
+const deepBox = $<HTMLInputElement>('deep');
+deepBox.onchange = () => {
+  session.deep = deepBox.checked;
+  session.save(editor.drawing);
+  drawingChanged();
+  tell('changed', design());
+};
+/** Views of things that only the deep rules have. */
+const DEEP_VIEWS = ['strain', 'air', 'current', 'light', 'pull'];
+function showDeep() {
+  const needed = usesDeep({ cells: editor.drawing.cells });
+  deepBox.checked = needed || session.deep;
+  deepBox.disabled = needed;
+  $('deep-note').textContent = needed ? 'A material on the board needs these.'
+    : 'Layers bend and crack, heat travels, and fumes, light and current spread.';
+  const view = $<HTMLSelectElement>('view');
+  for (const o of view.options) if (DEEP_VIEWS.includes(o.value)) o.hidden = o.disabled = !deepBox.checked;
+  if (view.selectedOptions[0]?.disabled) view.value = 'material';
+}
+
 const quality = () => $<HTMLSelectElement>('quality').value as Quality;
-const design = (): Design => ({ name: session.name, seed: session.seed, ...editor.drawing });
+const design = (): Design => ({ name: session.name, seed: session.seed, ...(session.deep ? { deep: true } : {}), ...editor.drawing });
 const isEmpty = () => !editor.drawing.cells.some((id) => id);
 
 const editor = new Editor($<HTMLCanvasElement>('draft'), emptyDesign(), {
@@ -134,6 +155,7 @@ const countdown = new Countdown((count) => {
 /** Everything around the board that depends on what is drawn. */
 function showDrawing() {
   const empty = isEmpty();
+  if (session) showDeep();
   fireButton.disabled = !sim || mode === 'checking' || (mode === 'design' && empty);
   checkButton.disabled = !sim || empty;
   $<HTMLButtonElement>('undo').disabled = !editor.canUndo;
@@ -389,10 +411,11 @@ async function start() {
     open: async (from) => opened('starter' in from ? await session.openNew(from.starter) : await session.openSaved(from.saved)),
     restore: (file) => {
       if (mode !== 'design') putOnBoard();
-      const { cells, sparks } = fromFile(file);
+      const { cells, sparks, deep } = fromFile(file);
+      session.deep = !!deep;
       editor.apply({ cells, sparks });
     },
-    gone: async () => opened(await session.openNew(PRESETS[0].design)),
+    gone: async () => opened(await session.openNew(starter(PRESETS[0].design))),
   });
   setUpSharing(game);
   setUpRooms(game, (gone) => {
@@ -404,7 +427,7 @@ async function start() {
   const linked = await receiveLinks(game).open();
   if (!linked) opened(await session.restore());
   $('designs').onclick = () => { library.show().catch(console.error); };
-  $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
+  $('new').onclick = async () => { opened(await session.openNew(starter(emptyDesign()))); $('draft').focus(); };
   nameBox.onchange = () => {
     session.name = nameBox.value.trim().slice(0, MAX_NAME) || 'Untitled';
     nameBox.value = session.name;

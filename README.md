@@ -4,6 +4,8 @@ A browser puzzle game about layered rings. You draw materials around a core, set
 
 It has 27 missions in six chapters, with a story, letters and citations. A new order comes every day, made without a server. There is a sandbox with a free drawing board, undo, autosave and links that share a design. There is also a 3D test range that replays each shot in the desert, and a museum to walk through.
 
+It has 39 materials. The newest 24 bend, crack, burn, grow, rust, carry current, pull and shine, and act on each other through invented rules described in [docs/deep.md](docs/deep.md).
+
 **The materials and physics are invented.** Every number is unitless and tuned to make good puzzles. Nothing here describes a real material or device.
 
 ## Run it
@@ -25,6 +27,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:share` | Making and opening share links in Chrome, including broken and hostile ones. Build first |
 | `npm run test:missions` | Plays the first five missions in Chrome with the mouse. Each must fail as it starts, pass with its hint and have a reachable extra goal. It also checks the case file, letters, citations and orders. Build first. Add mission numbers to play only those |
 | `npm run test:campaign` | Fires a solution for every later mission, and for some orders, and judges them with the real goals. Build first. Add mission ids or order numbers to fire only those, or `1/3` for a third of them |
+| `npm run test:deep` | A promise for each of the 24 deep materials, such as glass shattering and salt carrying current once wet, and exact replays of deep shots. Build first. Add check names to run only those |
 | `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules, in Chrome. Build first. Add check names to run only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |

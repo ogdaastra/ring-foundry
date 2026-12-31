@@ -16,7 +16,7 @@ import { Lamp } from './lamp';
 import { ShotLog, type LogShot } from './log';
 import { letter } from './sheet';
 import { Wall } from './wall';
-import { CHANNELS, CHANNEL_NAMES, EVENTS, channelsFor, dialsFor, emptyTrace, indexAt, lampsAt, pointOf, push, thin, timeline, type Channel, type EventName, type Point, type Trace } from './trace';
+import { CHANNELS, CHANNEL_NAMES, EVENTS, dialsFor, emptyTrace, indexAt, lampsAt, lampsFor, lanesFor, pointOf, push, thin, timeline, type Channel, type EventName, type Point, type Trace } from './trace';
 
 export interface ConsoleHooks {
   score: (r: Reading) => number;
@@ -74,8 +74,8 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   /** Puts up the dials, lamps and lanes that mean something for this design. */
   function lay({ cells }: Design) {
     $('dials').replaceChildren(...dialsFor(cells).map((c) => dials[c].el));
-    $('annunciator').replaceChildren(...Object.entries(EVENTS).filter(([, e]) => !e.only || cells.includes(MAT[e.only])).map(([name]) => lamps[name as EventName].el));
-    chart.lanes(['chain', 'squeeze', 'reaction', 'score', ...channelsFor(cells).slice(6)]);
+    $('annunciator').replaceChildren(...lampsFor(cells).map((name) => lamps[name].el));
+    chart.lanes(lanesFor(cells));
   }
 
   function look(design: Design) {
@@ -106,7 +106,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   function roll() {
     cancelAnimationFrame(paper);
     const flat = emptyTrace();
-    for (const time of [-60, 0]) push(flat, { time, chain: rest, squeeze: 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0 });
+    for (const time of [-60, 0]) push(flat, { time, chain: rest, squeeze: 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0, flow: 0, light: 0, fumes: 0, cracked: 0 });
     const start = performance.now();
     const step = (now: number) => {
       chart.run([{ trace: flat, colour: INK, name: 'This shot' }], Math.min(-0.5, -14 + (now - start) / 400));

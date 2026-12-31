@@ -130,9 +130,12 @@ input { accent-color: #a8481c; }
 
 .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.3rem; }
 .palette button { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.25rem; min-height: 34px; text-align: left; line-height: 1.1; }
+.shelves { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.shelves button { padding: 0.1rem 0.5rem; min-height: 30px; }
 .palette canvas, .palette i { width: 26px; height: 26px; border-radius: 2px; flex: none; }
 .palette i { border: 1.5px dashed var(--quiet); }
 .bench .note { min-height: 2.8em; }
+#deep-note { min-height: 0; }
 .bench h2 + .note { margin-top: -0.35rem; }
 #seed { width: 8rem; }
 #share-link { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; padding: 0.3rem 0.5rem; min-height: 34px; }
