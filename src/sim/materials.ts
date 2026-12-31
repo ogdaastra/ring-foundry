@@ -30,7 +30,7 @@ export interface Material {
   hum?: Hum;
   /** How this material changes state during a shot. */
   turns?: Turns;
-  /** How hard pieces of this material pull on each other. */
+  /** How hard this material is drawn to the balance point of every piece of it on the board. */
   pull?: number;
 }
 
@@ -143,10 +143,10 @@ export const MATERIALS: Record<MaterialName, Material> = {
     hum: { slow: 30, muffle: 0 },
   }),
   lens: m({
-    label: 'Lens', hint: 'The hum crosses it at half speed, so a curved piece bends the hum toward one spot.',
+    label: 'Lens', hint: 'The hum slows down inside it, so a round piece bends the hum toward a spot behind it.',
     colour: [0.72, 0.56, 0.9], density: 1.4, stiffness: 0.7, hardening: 2.4, push: 0.6, energy: 0,
     make: 0, lose: 0.002, bounce: 0.03,
-    hum: { slow: 1, muffle: 0 },
+    hum: { slow: 0.5, muffle: 0 },
   }),
   hush: m({
     label: 'Hush', hint: 'Soaks up the hum and warms a little as it does. Use it to keep a corner quiet.',
@@ -162,8 +162,8 @@ export const MATERIALS: Record<MaterialName, Material> = {
     turns: { how: 'fills', at: 0.35, blur: 0.15, rate: 0.12, heat: 0, loud: 1, thick: [0, 0], loseAfter: 0.02, colour: [0.86, 1, 0.72] },
   }),
   lode: m({
-    label: 'Lodestone', hint: 'Pieces pull on each other across a gap. They let go while hot or shaken.',
-    colour: [0.8, 0.26, 0.3], density: 3, stiffness: 0.8, hardening: 2.4, push: 0.6, energy: 0,
+    label: 'Lodestone', hint: 'Every piece is drawn to the balance point of all the lodestone on the board. It lets go while hot or shaken.',
+    colour: [0.8, 0.26, 0.3], density: 2, stiffness: 0.8, hardening: 2.4, push: 0.6, energy: 0,
     make: 0, lose: 0.005, bounce: 0.07,
     hum: { slow: 0.2, muffle: 0.05 },
     turns: { how: 'back', at: 0.5, blur: 0.2, rate: 1.5, heat: 1, loud: 1, thick: [0.3, 0.3], colour: [0.42, 0.34, 0.36] },

@@ -29,8 +29,8 @@ const COARSE_FIX: f32 = 1048576.0;
 const DEAD: u32 = 256u;
 const HUM_SPEED: f32 = 4.0;
 const HUM_HEAT: f32 = 0.05;
-const SING: f32 = 1.0;
-const PULL: f32 = 0.02;
+const SING: f32 = 7.0;
+const PULL: f32 = 0.001;
 const LANTERN_HOT: f32 = 1.5;
 const BEAT: f32 = ${BEAT}.0;
 
@@ -50,11 +50,13 @@ struct Params {
 }
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
-// One coarse cell of the hum and of the lodestone pull.
-struct Hum { u: f32, v: f32, loud: f32, pull: f32, nextPull: f32, pad: f32 }
+// One coarse cell of the hum: height, speed and smoothed loudness.
+struct Hum { u: f32, v: f32, loud: f32, pad: f32 }
 struct Globals {
   time: f32, dt: f32, level: f32, chain: f32,
   made: f32, stopAt: f32, done: u32, step: u32,
+  // Balance point of all the lodestone still holding on, and how much of it there is.
+  middle: vec2f, holding: f32, pad: f32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -171,16 +173,12 @@ const gather = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl
 ${hum ? `
 @group(0) @binding(12) var<storage, read_write> stir: array<atomic<i32>>;
 @group(0) @binding(13) var<storage, read> hum: array<Hum>;
-struct Around { loud: f32, pull: vec2f }
-fn listen(pos: vec2f) -> Around {
+fn listen(pos: vec2f) -> f32 {
   let q = clamp(pos * 0.5 - 0.5, vec2f(0.0), vec2f(f32(M) - 1.001));
   let b = vec2i(q);
   let f = q - vec2f(b);
   let i = b.y * M + b.x;
-  let h00 = hum[i]; let h10 = hum[i + 1]; let h01 = hum[i + M]; let h11 = hum[i + M + 1];
-  let loud = mix(mix(h00.loud, h10.loud, f.x), mix(h01.loud, h11.loud, f.x), f.y);
-  let pull = vec2f(mix(h10.pull - h00.pull, h11.pull - h01.pull, f.y), mix(h01.pull - h00.pull, h11.pull - h10.pull, f.x));
-  return Around(loud, pull);
+  return mix(mix(hum[i].loud, hum[i + 1].loud, f.x), mix(hum[i + M].loud, hum[i + M + 1].loud, f.x), f.y);
 }
 ` : ''}
 fn sampleChain(pos: vec2f) -> f32 {
@@ -228,16 +226,16 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       }
       let was = p.burned;
 ${hum ? `
-      let around = listen(p.pv.xy);
+      let loud = listen(p.pv.xy);
       let kind = u32(mats[id].c.w);
       // Whatever is soaked up from the hum, or lost to thickness, becomes heat.
-      p.heat += dt * HUM_HEAT * mats[id].f.y * around.loud;
+      p.heat += dt * HUM_HEAT * mats[id].f.y * loud;
       if (kind != 0u) {
         let k = drag(id, was, before, dt);
         let shear = 0.5 * (C.y + C.z);
         p.heat += 0.125 * k * (2.0 - k) * (C.x * C.x + C.w * C.w + 2.0 * shear * shear);
         let d = mats[id].d;
-        let stirred = p.heat * mats[id].e.x + around.loud * mats[id].e.y;
+        let stirred = p.heat * mats[id].e.x + loud * mats[id].e.y;
         let want = smoothstep(d.x - d.y, d.x + d.y, stirred);
         if (kind == 1u) {
           p.burned = mix(was, want, 1.0 - exp(-dt * d.z));
@@ -250,7 +248,8 @@ ${hum ? `
           let hot = smoothstep(LANTERN_HOT, 2.0 * LANTERN_HOT, p.heat);
           p.burned = min(was + dt * d.z * want, 1.0) * exp(-dt * hot);
         }
-        if (mats[id].f.w > 0.0) { v += dt * PULL * mats[id].f.w * (1.0 - was) * around.pull; }
+        // Twice as far from the middle means twice the pull, so every piece gets there together.
+        if (G.holding > 0.0) { v += dt * PULL * mats[id].f.w * (1.0 - was) * (G.middle - p.pv.xy); }
       }
 ` : ''}
       if (id == 4u) {
@@ -296,9 +295,15 @@ ${hum ? `
   // Lay down what this particle does to the chain reaction, per coarse cell.
   let mass = density(id) / P.perCell * 0.25;
   let part = vec3f(mats[id].b.y * (1.0 - p.burned), mats[id].b.z${hum ? ' * mix(1.0, mats[id].d.w, p.burned)' : ''}, mats[id].b.w) * mass;
-  ${hum ? `// The same for the hum: slowing, soaking up, singing and pulling.
-  let live = mats[id].f * vec4f(1.0, 1.0, p.burned, 1.0 - p.burned) * (0.25 / P.perCell);
-  if (id == 14u) { atomicAdd(&tally[18], u32(round(min(listen(p.pv.xy).loud, 20.0) * 256.0))); }` : ''}
+  ${hum ? `// The same for the hum: slowing, soaking up and singing.
+  let live = mats[id].f.xyz * vec3f(1.0, 1.0, p.burned) * (0.25 / P.perCell);
+  if (id == 15u) {
+    let held = 64.0 * (1.0 - p.burned);
+    atomicAdd(&tally[20], u32(round(p.pv.x * held)));
+    atomicAdd(&tally[21], u32(round(p.pv.y * held)));
+    atomicAdd(&tally[22], u32(round(held)));
+  }
+  if (id == 14u) { atomicAdd(&tally[18], u32(round(min(listen(p.pv.xy), 20.0) * 256.0))); }` : ''}
   let q = p.pv.xy * 0.5 - 0.5;
   let b = vec2i(floor(q));
   let f = q - vec2f(b);
@@ -311,11 +316,10 @@ ${hum ? `
       atomicAdd(&coarse[n], i32(round(part.x * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 1], i32(round(part.y * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 2], i32(round(part.z * w * COARSE_FIX)));
-      ${hum ? `let s = (c.y * M + c.x) * 4;
+      ${hum ? `let s = (c.y * M + c.x) * 3;
       atomicAdd(&stir[s], i32(round(live.x * w * COARSE_FIX)));
       atomicAdd(&stir[s + 1], i32(round(live.y * w * COARSE_FIX)));
-      atomicAdd(&stir[s + 2], i32(round(live.z * w * COARSE_FIX)));
-      atomicAdd(&stir[s + 3], i32(round(live.w * w * COARSE_FIX)));` : ''}
+      atomicAdd(&stir[s + 2], i32(round(live.z * w * COARSE_FIX)));` : ''}
     }
   }
 }
@@ -327,17 +331,15 @@ export const gatherHumWGSL = gather(true);
 /**
  * The hum is a plain wave on the coarse grid: each cell is tugged toward the
  * height of its neighbours. Bells drive it up and down on one shared beat.
- * The lodestone pull creeps outward from each stone and fades with distance.
  */
 export const rippleWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(12) var<storage, read_write> stir: array<atomic<i32>>;
 @group(0) @binding(13) var<storage, read_write> hum: array<Hum>;
 
-fn at(x: i32, y: i32) -> vec2f {
-  if (x < 0 || y < 0 || x >= M || y >= M) { return vec2f(0.0); }
-  let i = y * M + x;
-  return vec2f(hum[i].u, hum[i].pull);
+fn at(x: i32, y: i32) -> f32 {
+  if (x < 0 || y < 0 || x >= M || y >= M) { return 0.0; }
+  return hum[y * M + x].u;
 }
 
 @compute @workgroup_size(8, 8)
@@ -346,17 +348,15 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let x = i32(gid.x);
   let y = i32(gid.y);
   let i = y * M + x;
-  let slow = f32(atomicExchange(&stir[i * 4], 0)) / COARSE_FIX;
-  let muffle = f32(atomicExchange(&stir[i * 4 + 1], 0)) / COARSE_FIX;
-  let sing = f32(atomicExchange(&stir[i * 4 + 2], 0)) / COARSE_FIX;
-  let stone = f32(atomicExchange(&stir[i * 4 + 3], 0)) / COARSE_FIX;
+  let slow = f32(atomicExchange(&stir[i * 3], 0)) / COARSE_FIX;
+  let muffle = f32(atomicExchange(&stir[i * 3 + 1], 0)) / COARSE_FIX;
+  let sing = f32(atomicExchange(&stir[i * 3 + 2], 0)) / COARSE_FIX;
   let around = at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1);
   let speed = 0.5 * HUM_SPEED / (1.0 + slow);
   // The rim of the board swallows the hum, so nothing comes back from the edge.
   let rim = 1.0 - smoothstep(0.0, 10.0, f32(min(min(x, y), min(M - 1 - x, M - 1 - y))));
-  let tug = speed * speed * (around.x - 4.0 * hum[i].u) + SING * sing * sin(BEAT * G.time);
+  let tug = speed * speed * (around - 4.0 * hum[i].u) + SING * sing * sin(BEAT * G.time);
   hum[i].v = (hum[i].v + G.dt * tug) * exp(-G.dt * (muffle + 0.004 + rim));
-  hum[i].nextPull = hum[i].pull + G.dt * (0.8 * (around.y - 4.0 * hum[i].pull) - 0.01 * hum[i].pull + stone);
 }
 `;
 
@@ -370,7 +370,6 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
   let i = gid.y * u32(M) + gid.x;
   hum[i].u += G.dt * hum[i].v;
-  hum[i].pull = hum[i].nextPull;
   let swing = hum[i].v / BEAT;
   hum[i].loud = mix(hum[i].loud, 2.0 * swing * swing, 1.0 - exp(-G.dt / 2.5));
   atomicAdd(&tally[19], u32(round(min(hum[i].loud, 200.0) * 1024.0)));
@@ -460,6 +459,11 @@ fn main() {
   let alive = max(take(7u), 1.0);
   let before = take(8u);
   let after = take(9u);
+
+  let heldX = take(20u);
+  let heldY = take(21u);
+  G.holding = take(22u);
+  if (G.holding > 0.0) { G.middle = vec2f(heldX, heldY) / G.holding; }
 
   G.made = after / 268435456.0;
   G.chain = select(0.0, after / before, before > 0.0);
