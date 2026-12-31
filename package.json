@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@fontsource/courier-prime": "^6.0.1",
-    "@fontsource/saira-semi-condensed": "^6.0.1",
+    "@fontsource/national-park": "^6.0.2",
     "three": "^0.188.0"
   }
 }
