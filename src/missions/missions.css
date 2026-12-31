@@ -1,0 +1,50 @@
+.places { display: flex; margin-left: 0.4rem; }
+.places button { border-radius: 0; }
+.places button:first-child { border-radius: 4px 0 0 4px; }
+.places button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+.places button[aria-pressed='true'], .picks button[aria-pressed='true'] { position: relative; background: #3b3222; border-color: var(--amber); color: var(--amber); }
+[data-mode='checking'] .places { opacity: 0.45; pointer-events: none; }
+
+/* A mission sets its own name, seed and detail, and keeps its own board, so these would only confuse. */
+[data-place='missions'] :is(#name, .files, #scatter, .check:has(#check), label:has(#quality)) { display: none; }
+[data-place='missions'] .controls { column-gap: 0.7rem; }
+[data-place='missions'] .fire { min-width: 8.5rem; padding-inline: 0.8rem; }
+[data-place='missions'] main { grid-template-columns: 82px 250px minmax(0, 1fr) 280px; }
+
+.mission { border-right: 1px solid var(--edge); }
+.mission > p:first-of-type { color: var(--ink); }
+.picks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
+.picks button { padding: 0.2rem 0; font-weight: 700; }
+.picks .done:not([aria-pressed='true']) { color: #4fd1c5; border-color: #2f7a73; }
+.picks .done::after { content: ' ✓'; font-weight: 500; }
+.goals { list-style: none; padding: 0; display: grid; gap: 0.35rem; }
+.goals li { position: relative; display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: 0.4rem; align-items: baseline; }
+.goals li::before { content: '○'; color: var(--quiet); line-height: 1; }
+.goals .met::before { content: '✓'; color: #4fd1c5; font-weight: 700; }
+.goals .unmet::before { content: '✕'; color: #ff8d74; font-weight: 700; }
+.goals output { color: var(--amber); font-weight: 700; font-variant-numeric: tabular-nums; }
+.best { color: var(--quiet); }
+.best:empty, .result:empty { display: none; }
+.result { display: grid; gap: 0.5rem; padding: 0.7rem 0.8rem; background: var(--paper); color: var(--paper-ink); border-radius: 2px; }
+.result strong { font: 700 1.1rem 'Courier Prime', 'Courier New', monospace; }
+.next { background: var(--amber); border-color: var(--amber); color: var(--paper-ink); font-weight: 700; }
+.next:hover:not(:disabled) { background: #ffc676; border-color: #ffc676; }
+.mission [data-sure] { background: var(--red); border-color: var(--red); color: #fff; }
+.hint { color: var(--quiet); }
+
+.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-width: 0.7; }
+.marks .outline { stroke: var(--ink); }
+.marks .ghost { stroke: #fff; stroke-dasharray: 2.4 1.8; paint-order: stroke; }
+/* Hints are about drawing, so they step aside for the shot. */
+:is([data-mode='shot'], [data-mode='done']) :is(.marks .ghost, .hint) { display: none; }
+
+@media (max-width: 1240px) {
+  [data-place='missions'] main { grid-template-columns: 82px 220px minmax(0, 1fr) 260px; }
+}
+@media (max-width: 1020px) {
+  [data-place='missions'] main { grid-template-columns: 82px minmax(0, 1fr); }
+  .mission { grid-column: 1 / -1; order: -1; border-right: 0; border-bottom: 1px solid var(--edge); }
+}
+@media (max-width: 700px) {
+  [data-place='missions'] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+}

@@ -8,6 +8,7 @@ import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
 import { spreadSparks } from './draw/strokes';
 import { events, type Game } from './game';
+import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
 import { explain } from './report';
 import { Session } from './session';
@@ -359,6 +360,7 @@ async function start() {
   // Nothing can be drawn until there is somewhere to save it.
   document.querySelector('main')!.inert = false;
   nameBox.onkeydown = (e) => { if (e.key === 'Enter') nameBox.blur(); };
+  await startMissions(game);
   await startSim();
   requestAnimationFrame(frame);
 }

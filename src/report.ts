@@ -73,6 +73,7 @@ export function explain(board: Board, rest: number, shot: ShotResult): Report {
       why: `The core was squeezed to ${squeeze.toFixed(1)} times its normal density, and ${percent(shot.coreShare)} of it reacted.${fuel}`,
       tip: rest >= 1
         ? 'It started a little early. A thinner core would hold together for longer.'
+        : gap > 6 ? 'Use more sparks, so the burn arrives from every side together.'
         : has('mirror') ? 'Use a heavier shell to hold the core together for longer.' : 'Add a mirror ring next to the core.',
     };
   }
