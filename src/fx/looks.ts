@@ -242,7 +242,8 @@ fn smoothRead(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   return g0.y * (g0.x * read(t, a) + g1.x * read(t, vec2f(b.x, a.y))) + g1.y * (g0.x * read(t, vec2f(a.x, b.y)) + g1.x * read(t, b));
 }
 /** Leaves darker tones alone and rolls bright ones off towards white. */
-fn film(c: vec3f, top: f32) -> vec3f {
+fn film(light: vec3f, top: f32) -> vec3f {
+  let c = max(light, vec3f(0.0));
   let a = 0.5 * top;
   let peak = max(c.r, max(c.g, c.b));
   let to = select(a + (top - a) * (1.0 - exp(-(peak - a) / (top - a))), peak, peak < a);

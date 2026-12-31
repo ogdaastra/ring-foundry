@@ -67,10 +67,13 @@ export class Timeline {
     const across = m.west - m.east - (before ? before.west - before.east : 0);
     const down = m.north - m.south - (before ? before.north - before.south : 0);
     const jump = Math.max(-1.5, Math.min(3, mean - was));
-    const push = [across + 0.55 * jump, down - 0.45 * jump, 0.5 * across - 0.4 * down + 0.5 * jump, jump];
+    // The burst also kicks the plate straight away, long before the blast gets there through the air.
+    const power = before ? Math.max(0, this.score(m) - this.score(before)) : 0;
+    const kick = Math.max(-0.4, Math.min(0.4, 0.35 * (power - (last?.power ?? 0))));
+    const push = [across + 0.55 * jump + kick, down - 0.45 * jump + 0.7 * kick, 0.5 * across - 0.4 * down + 0.5 * jump - 0.5 * kick, jump + 0.6 * kick];
     this.springs.forEach((s, i) => {
       const { rate, damp } = SPRINGS[i];
-      s.speed += push[i] * 0.9;
+      s.speed += push[i] * 2.4;
       // Two half steps keep the stiff springs steady.
       for (let k = 0; k < 2; k++) {
         s.speed += (-rate * rate * s.at - 2 * damp * rate * s.speed) * (TICK / 2);
@@ -79,7 +82,7 @@ export class Timeline {
     });
     const [x, y, roll, punch] = this.springs.map((s) => Math.max(-0.035, Math.min(0.035, s.at)));
     this.cues.push({
-      power: before ? Math.max(0, this.score(m) - this.score(before)) : 0,
+      power,
       heat,
       exposure: 1.25 / (1 + 0.45 * this.eye),
       shake: { x, y, roll: roll * ROLL, punch: Math.max(0, punch) },
@@ -88,7 +91,7 @@ export class Timeline {
       level: m.level, chain: m.chain, squeeze: m.squeeze,
       strain: before && m.dt ? (m.squeeze - before.squeeze) / m.dt : 0,
       ringing: m.ringing ?? 0, glow: m.glow ?? 0, hum: m.hum ?? 0,
-      split: Math.max((last?.split ?? 0) * 0.93, Math.min(0.006, Math.abs(jump) * 0.012)),
+      split: Math.max((last?.split ?? 0) * 0.93, Math.min(0.006, Math.abs(jump) * 0.03 + power * 0.0016)),
     });
   }
 
