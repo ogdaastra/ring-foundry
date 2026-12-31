@@ -4,14 +4,14 @@ import { checkDrawing } from '../src/draw/checks';
 import { History } from '../src/draw/history';
 import { flipped, liftAt, liftInside, putDown, same } from '../src/draw/piece';
 import { STAMPS, distanceTo, edges, type Stamp } from '../src/draw/shapes';
-import { applyStroke, edgeSparks, ringEdges, spreadSparks, type Mirror, type Point, type Settings, type Tool } from '../src/draw/strokes';
+import { applyStroke, areaOutline, edgeSparks, ringEdges, spreadSparks, type Mirror, type Point, type Settings, type Tool } from '../src/draw/strokes';
 import { PRESETS } from '../src/presets';
 import { BOARD, mulberry32, type Drawing } from '../src/sim/board';
 import { MAT } from '../src/sim/materials';
 
 const C = BOARD / 2;
 const blank = (): Drawing => emptyDesign();
-const set = (over: Partial<Settings>): Settings => ({ tool: 'ring', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true, ...over });
+const set = (over: Partial<Settings>): Settings => ({ tool: 'ring', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true, area: 'loop', ...over });
 const count = (d: Drawing, id: number) => d.cells.reduce((n, c) => n + (c === id ? 1 : 0), 0);
 const at = (d: Drawing, x: number, y: number) => d.cells[y * BOARD + x];
 
@@ -228,6 +228,20 @@ describe('moving pieces', () => {
     expect(same(putDown(flipped(flipped(p, 'across'), 'across')), both)).toBe(true);
   });
 
+  it('cuts a part out of the middle of a shape and leaves a gap', () => {
+    const ball = applyStroke(blank(), [[C, C], [C + 30, C]], set({ tool: 'disc' }));
+    for (const area of ['box', 'round'] as const) {
+      const cut = liftInside(ball, areaOutline(area, [[C + 2, C - 8], [C + 14, C + 4]]))!;
+      const taken = count({ ...ball, cells: cut.cells }, MAT.core);
+      expect(taken).toBeGreaterThan(130);
+      expect(count(cut.base, MAT.core)).toBe(count(ball, MAT.core) - taken);
+      const away = putDown({ ...cut, move: [55, 0] });
+      expect(count(away, MAT.core)).toBe(count(ball, MAT.core));
+      expect(at(away, C + 5, C - 5)).toBe(0);
+      expect(same(putDown(cut), ball)).toBe(true);
+    }
+  });
+
   it('can take one material, or what a loop goes round', () => {
     const nest = PRESETS[0].design;
     const core = liftAt(nest, [C, C], false)!;
@@ -247,7 +261,7 @@ function randomMark(random: () => number, d: Drawing): Drawing {
   return applyStroke(d, Array.from({ length: 1 + Math.floor(random() * 4) }, point), {
     tool: pick<Tool>(['brush', 'shape', 'line', 'ring', 'disc', 'box', 'stamp', 'wrap', 'fill', 'spark']), material: Math.floor(random() * 8), size: 1 + Math.floor(random() * 30),
     mirror: pick<Mirror>([1, 2, 4, 8]), onlyEmpty: random() < 0.3, snap: random() < 0.7,
-    hollow: random() < 0.3, smooth: random() < 0.5, stamp: pick(Object.keys(STAMPS) as Stamp[]), gap: 5 + Math.floor(random() * 20), whole: true,
+    hollow: random() < 0.3, smooth: random() < 0.5, stamp: pick(Object.keys(STAMPS) as Stamp[]), gap: 5 + Math.floor(random() * 20), whole: true, area: 'loop',
   });
 }
 

@@ -3,9 +3,11 @@ import { BOARD, REACH, onBoard, type Drawing, type Spark } from '../sim/board';
 import { MAT } from '../sim/materials';
 import { alongEdge, distanceTo, evenly, hollow, inside, nearestCell, patch, stampOutline, steady, type Mask, type Stamp } from './shapes';
 
-export type Tool = 'brush' | 'shape' | 'line' | 'ring' | 'disc' | 'box' | 'stamp' | 'wrap' | 'fill' | 'move' | 'spark';
+export type Tool = 'brush' | 'shape' | 'line' | 'ring' | 'disc' | 'box' | 'stamp' | 'wrap' | 'fill' | 'select' | 'move' | 'spark';
 /** How many copies each mark makes: itself, left and right, both ways, or both ways and across the diagonals. */
 export type Mirror = 1 | 2 | 4 | 8;
+/** By hand, corner to corner, or out from the middle. */
+export type Area = 'loop' | 'box' | 'round';
 export type Point = [x: number, y: number];
 
 export interface Settings {
@@ -28,10 +30,16 @@ export interface Settings {
   gap: number;
   /** Move everything that touches, not only one material. */
   whole: boolean;
+  /** The outline the Select tool draws. */
+  area: Area;
 }
 
 /** Tools that draw a closed shape, which can be hollow. */
 export const CLOSED: readonly Tool[] = ['shape', 'disc', 'box', 'stamp'];
+/** Tools that draw one shape at a size. A click without a drag puts down another of the last size. */
+export const SIZED: readonly Tool[] = ['disc', 'box', 'stamp'];
+/** Tools that pick things up instead of drawing. */
+export const HOLDING: readonly Tool[] = ['select', 'move'];
 export const usesWidth = (s: Settings) => s.tool === 'brush' || s.tool === 'line' || (s.hollow && CLOSED.includes(s.tool));
 
 const C = BOARD / 2;
@@ -100,6 +108,16 @@ export function turned(from: Point, to: Point, snap: boolean): Point {
   return [from[0] + Math.cos(a) * far, from[1] + Math.sin(a) * far];
 }
 
+/** The outline of a selection dragged from one point to another, or along a path by hand. */
+export function areaOutline(area: Area, path: Point[]): Point[] {
+  const [x0, y0] = path[0];
+  const [x1, y1] = path[path.length - 1];
+  if (area === 'box') return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]): Point => [Math.round(x), Math.round(y)]);
+  if (area === 'loop') return path;
+  const r = Math.hypot(x1 - x0, y1 - y0);
+  return Array.from({ length: 90 }, (_, i): Point => [x0 + Math.cos((i / 45) * Math.PI) * r, y0 + Math.sin((i / 45) * Math.PI) * r]);
+}
+
 /** What Wrap works out about the piece under the pointer. It stays the same for a whole drag, so the last answer is kept. */
 interface Around { cells: Uint8Array; start: number; piece: Mask; region: Mask; out: Float32Array; deep: Float32Array }
 let lastAround: Around | null = null;
@@ -138,7 +156,7 @@ export function applyStroke(base: Drawing, path: Point[], s: Settings): Drawing 
   const from = path[0];
   const to = path[path.length - 1];
   if (s.tool === 'spark') return markSparks(base, path, s);
-  if (s.tool === 'move') return base;
+  if (HOLDING.includes(s.tool)) return base;
 
   const cells = base.cells.slice();
   let changed = false;
