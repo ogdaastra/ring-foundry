@@ -2,6 +2,7 @@ import type { DesignFile } from './design';
 import type { Report } from './report';
 import type { Design } from './sim/board';
 import type { Count } from './console/countdown';
+import type { Kit } from './ui/toolbox';
 import type { Reading, ShotResult } from './sim/sim';
 
 export interface GameEvents {
@@ -39,6 +40,8 @@ export interface Game {
   save: () => Promise<void>;
   /** Reopens the design the player had saved last, or the first starter. */
   leave: () => Promise<void>;
+  /** Shows only these materials and tools in the toolbox, or everything for null. */
+  limit: (kit: Kit | null) => void;
   /** Listens for an event. Returns a function that stops listening. */
   on: <K extends keyof GameEvents>(event: K, listener: (detail: GameEvents[K]) => void) => () => void;
 }

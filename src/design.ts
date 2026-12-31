@@ -96,7 +96,8 @@ export function fromFile(data: unknown): Design {
 
 export const emptyDesign = (name = 'Untitled'): Design => ({ name, seed: 1, cells: new Uint8Array(BOARD * BOARD), sparks: [] });
 
-export type Layer = [material: MaterialName, thickness: number];
+/** `void` leaves a gap. */
+export type Layer = [material: MaterialName | 'void', thickness: number];
 
 /** Builds a design from rings, listed from the centre outward, with sparks spaced evenly round the outer edge of the charge. */
 export function ringDesign(name: string, sparkCount: number, layers: Layer[]): Design {

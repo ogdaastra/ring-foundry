@@ -16,6 +16,7 @@
     "test:effects": "node test/effects.mjs",
     "test:missions": "node test/missions.mjs",
     "test:rooms": "node test/rooms.mjs",
+    "test:campaign": "node test/campaign.mjs",
     "test:console": "node test/console.mjs"
   },
   "devDependencies": {

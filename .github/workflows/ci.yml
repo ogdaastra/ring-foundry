@@ -33,9 +33,21 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: dist }
+  campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix: { share: [1/4, 2/4, 3/4, 4/4] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:campaign -- ${{ matrix.share }}
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, campaign]
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
