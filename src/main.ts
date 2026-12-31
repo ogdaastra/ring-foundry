@@ -6,6 +6,10 @@ import './style.css';
 import { startConsole } from './console/console';
 import { Countdown } from './console/countdown';
 import { bind, prefs } from './console/prefs';
+import { startEffects } from './fx/controls';
+import * as fx from './fx/lab';
+import { effects } from './fx/settings';
+import { Show } from './fx/show';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
@@ -36,6 +40,8 @@ let mode: Mode = 'design';
 let session: Session;
 let sim: Simulator | null = null;
 let context: GPUCanvasContext | null = null;
+/** Light, sound and replay. Without it a shot is drawn plainly. */
+let show: Show | null = null;
 let settled: Promise<number> = Promise.resolve(0);
 let rest = 0;
 let readings: Reading[] = [];
@@ -178,7 +184,6 @@ function putOnBoard() {
   settled.then((value) => {
     if (mine !== round || Number.isNaN(value)) return;
     rest = value;
-    $('rest-chain').textContent = value.toFixed(2);
     $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
     tell('rest', { design: design(), chain: value });
@@ -247,24 +252,36 @@ function frame(now: number) {
     const steps = Math.min(Math.floor(owed), 16);
     if (steps > 0) {
       owed = Math.min(owed - steps, 4);
-      sim.encodeSteps(steps);
+      if (show) show.advance(steps); else sim.encodeSteps(steps);
       inFlight++;
       sim.device.queue.onSubmittedWorkDone().finally(() => { inFlight--; });
       collect().catch(broke);
       dirty = true;
     }
   }
+  if (show?.tick(elapsed, +$<HTMLSelectElement>('speed').value, paused)) dirty = true;
   if (!context) return;
   const ratio = Math.min(devicePixelRatio || 1, 2);
   const size = Math.min(Math.round(canvas.clientWidth * ratio), sim.device.limits.maxTextureDimension2D);
   if (size > 0 && canvas.width !== size) { canvas.width = size; canvas.height = size; dirty = true; }
   if (!dirty || !size) return;
   dirty = false;
+  paint(context.getCurrentTexture().createView(), size);
+}
+
+const scene = () => ({ view: $<HTMLSelectElement>('view').value, haze: $<HTMLInputElement>('haze').checked });
+
+function paint(target: GPUTextureView, size: number) {
+  if (!sim) return;
+  if (show && mode !== 'design') return show.draw(target, size, scene());
   const level = readings.length ? readings[readings.length - 1].level : -26;
   const haze = $<HTMLInputElement>('haze').checked ? 0.3 + 0.5 * Math.max(0, Math.min(1, (level + 26) / 26)) : 0;
   // While drawing, the drawing board lies on top and only the haze shows through from here.
-  sim.draw(context.getCurrentTexture().createView(), $<HTMLSelectElement>('view').value as ViewMode, BOARD / VIEW_CELLS,
-    haze, $<HTMLInputElement>('soft').checked ? 0.55 : 1, mode !== 'design');
+  const view = $<HTMLSelectElement>('view').value;
+  sim.draw(target, {
+    mode: view === 'shock' ? 'material' : view as ViewMode, zoom: BOARD / VIEW_CELLS,
+    haze, light: effects().calmLight ? 0.55 : 1, particles: mode !== 'design',
+  });
 }
 
 async function speedCheck() {
@@ -307,11 +324,12 @@ async function speedCheck() {
 
 /** Drawing carries on without a graphics device. Only firing needs one. */
 function noDevice(message: string, button: string) {
+  show?.destroy();
+  show = null;
   sim = null;
   context = null;
   round++;
   $('rest-note').textContent = '';
-  $('rest-chain').textContent = '0.00';
   const box = $('problem');
   box.hidden = false;
   const again = document.createElement('button');
@@ -333,7 +351,14 @@ async function startSim() {
     const mine = await Simulator.create();
     mine.device.lost.then((info) => { if (sim === mine) broke(info.message); });
     // test/drawing.mjs uses #blind, because headless Chrome cannot show a WebGPU canvas.
-    if (location.hash !== '#blind') context = mine.configure(canvas);
+    if (location.hash !== '#blind' && location.hash !== '#photo') context = mine.configure(canvas);
+    if (location.hash !== '#blind') {
+      show = await Show.create(mine, game, {
+        tell, broke, perCell: () => PARTICLES_PER_CELL[quality()], changed: () => { dirty = true; },
+        score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]),
+      }, canvas).catch((error) => { console.error(error); return null; });
+      if (show) show.scene = scene;
+    }
     sim = mine;
     $('problem').hidden = true;
     inFlight = 0;
@@ -369,7 +394,9 @@ async function start() {
   // Nothing can be drawn until there is somewhere to save it.
   document.querySelector('main')!.inert = false;
   nameBox.onkeydown = (e) => { if (e.key === 'Enter') nameBox.blur(); };
-  startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]) });
+  const { seek } = startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]), detail: () => ({ quality: quality(), perCell: PARTICLES_PER_CELL[quality()] }) });
+  game.on('playhead', ({ reading: { time } }) => seek(time));
+  startEffects(game);
   await startMissions(game);
   await startSim();
   requestAnimationFrame(frame);
@@ -393,9 +420,17 @@ for (const id of ['settings']) {
 bind('count', $<HTMLSelectElement>('count'));
 bind('lights', $<HTMLSelectElement>('lights'), showLights);
 $<HTMLSelectElement>('quality').onchange = putOnBoard;
-for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
-$<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
+for (const id of ['view', 'haze']) $(id).onchange = () => { dirty = true; };
 
-Object.assign(window, { ringFoundry: { Simulator, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
+/** For tests at #photo, where the browser cannot show a WebGPU canvas: puts one frame on the page as a plain picture. */
+async function photo() {
+  if (!sim) return;
+  const size = canvas.clientWidth * 2;
+  const pixels = await sim.capture(size, (view) => paint(view, size));
+  canvas.width = canvas.height = size;
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
+}
+
+Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
 if (location.hash !== '#lab') start();
