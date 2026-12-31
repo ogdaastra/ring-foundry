@@ -26,7 +26,7 @@ export const CHANNELS: Record<Channel, ChannelInfo> = {
   score: { label: 'Score', means: 'Energy let go so far', min: 0, max: 100, places: 1 },
   drift: { label: 'Drift', means: 'How far the middle of the core has slid, in cells', min: 0, max: 6, places: 1 },
   speed: { label: 'Fastest', means: 'Speed of the fastest particle, in cells per unit of time', min: 0, max: 40, places: 1 },
-  heard: { label: 'Heard', means: 'How loud the hum is at the lanterns', min: 0, max: 3, places: 2 },
+  heard: { label: 'Heard', means: 'How loud the hum is at the lanterns', min: 0, max: 6, places: 2 },
   glow: { label: 'Glow', means: 'How full of light the lanterns are. 1 is full', min: 0, max: 1, places: 2 },
 };
 export const CHANNEL_NAMES = Object.keys(CHANNELS) as Channel[];
