@@ -51,8 +51,9 @@ export class Wall {
   show(shots: LogShot[]) {
     this.shots = shots;
     const dud = shots.findIndex((s) => s.score < 1);
-    this.since.textContent = String(dud < 0 ? shots.length : dud);
-    this.since.nextElementSibling!.textContent = `good ${this.since.textContent === '1' ? 'shot' : 'shots'} since the last dud`;
+    const good = dud < 0 ? shots.length : dud;
+    this.since.textContent = shots.length ? String(good) : '–';
+    this.since.nextElementSibling!.textContent = shots.length ? `good ${good === 1 ? 'shot' : 'shots'} since the last dud` : 'No shots fired yet';
     this.fired.replaceChildren(...String(shots[0]?.number ?? 0).padStart(4, '0').split('').map((d) => make('b', { textContent: d })));
     const best = shots.reduce<LogShot | null>((a, b) => (b.score >= 1 && b.score > (a?.score ?? 0) ? b : a), null);
     this.best.textContent = best ? best.score.toFixed(1) : '–';
