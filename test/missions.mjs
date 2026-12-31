@@ -203,7 +203,7 @@ try {
 
   // Leaving, starting over and shared links.
   await go(3);
-  await ring('Sponge', 60, 70);
+  await ring('Shell', 60, 70);
   await settled();
   const board = () => page.evaluate(() => window.ringFoundry.toFile(window.ringFoundry.game.design()));
   const mine = await board();

@@ -14,10 +14,10 @@ export const CHAPTER5: Mission[] = [
     brief: 'Cold wax turns the hum back. Heat and hum melt it, and then it lets the hum through. Use it as a door that opens late, so the lantern lights, but not too soon.',
     goals: [
       atLeast('lantern', 200), glows(50),
-      { text: 'Half lit at time 55 or later', read: (f) => f.shot && litAt(f.shot), least: 55, places: 1 },
+      { text: 'Half lit at time 50 or later', read: (f) => f.shot && litAt(f.shot), least: 50, places: 1 },
     ],
-    extra: { text: 'Half lit at time 60 or later', read: (f) => f.shot && litAt(f.shot), least: 60, places: 1 },
-    hint: 'Draw a ring of wax straight round the lantern, where the foam is. A thicker door takes longer to melt.',
+    extra: atMost('bell', 400),
+    hint: 'Draw a ring of wax straight round the lantern, where the foam is. A thicker door takes longer to melt, and one that is too thick never opens at all.',
     marks: [{ shape: 'circle', r: 8 }, { shape: 'circle', r: 13 }],
     start: ringDesign('Mission 20: The wax door', 16, [['lantern', 8], ['foam', 10], ['bell', 4], ['charge', 24]]),
     after: { from: 'lund', text: 'Top step, kettle on, and then it lit. You have a gift.' },

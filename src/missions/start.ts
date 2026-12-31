@@ -71,7 +71,7 @@ export async function startMissions(game: Game) {
 
   const slips = make('div', { className: 'slips' });
   slips.setAttribute('role', 'status');
-  document.body.append(slips);
+  document.querySelector('.screen')!.append(slips);
 
   const chapter = button('', () => file.show(mission && isOrder(mission) ? 'orders' : 'missions'), 'chapter');
   const pickRow = make('div', { className: 'picks' });

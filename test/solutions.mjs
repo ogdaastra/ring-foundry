@@ -133,7 +133,7 @@ export const SOLUTIONS = {
   },
   door: {
     pass: rings(16, ['lantern', 8], ['wax', 5], ['foam', 5], ['bell', 4], ['charge', 24]),
-    extra: rings(16, ['lantern', 8], ['wax', 6], ['foam', 4], ['bell', 4], ['charge', 24]),
+    extra: rings(16, ['lantern', 8], ['wax', 5], ['foam', 5], ['bell', 3], ['charge', 24]),
   },
   clay: {
     pass: rings(16, ['void', 12], ['clay', 7], ['bell', 3], ['charge', 24]),
