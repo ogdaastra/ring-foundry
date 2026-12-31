@@ -13,7 +13,7 @@ export function build(moves) {
     const into = move[0] === 'into';
     if (into) move = move.slice(1);
     const [kind, ...a] = move;
-    if (kind === 'spark') { design.sparks.push([c + a[0], c + a[1]]); continue; }
+    if (kind === 'spark') { design.sparks.push([c + a[0], c + a[1]].map((v) => Math.round(v * 16) / 16)); continue; }
     if (kind === 'sparks') {
       for (let i = 0; i < a[0]; i++) {
         const angle = (i / a[0]) * Math.PI * 2 - Math.PI / 2;
@@ -150,7 +150,11 @@ export const SOLUTIONS = {
   },
   half: {
     pass: rings(16, ...kane),
-    extra: rings(16, ...kane),
+    // Kane's seven sparks, and four on the left in place of nine.
+    extra: rings(16, ...kane).slice(0, -1).concat([1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15].map((i) => {
+      const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+      return ['spark', Math.cos(a) * 68.5, Math.sin(a) * 68.5];
+    })),
   },
   last: {
     pass: rings(24, ['core', 10], ['mirror', 5], ['fuel', 8], ['shell', 6], ['charge', 50]),
