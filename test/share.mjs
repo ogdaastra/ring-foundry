@@ -122,7 +122,7 @@ try {
     'a link of nonsense': '#d=%3Cscript%3E',
     'an empty link': '#d=',
     'a link that swells to 20 million characters': await pack(' '.repeat(20_000_000)),
-    'a made-up material': await pack(JSON.stringify({ ...JSON.parse(sent), cells: 'CYCABA' })),
+    'a made-up material': await pack(JSON.stringify({ ...JSON.parse(sent), cells: 'yICABA' })),
   };
   for (const [what, hash] of Object.entries(bad)) {
     await paste(hash);

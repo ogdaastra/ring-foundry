@@ -4,6 +4,7 @@
  *   grid     the grid turns that into velocities
  *   gather   particles read velocities back, move, heat up and burn
  *   prepare, sweepRed, sweepBlack, tally   the chain reaction spreads on a coarser grid
+ *   ripple, settle   the hum moves on (only in designs with a material from the hum set)
  *   control  picks the next time step and logs one row of readings
  *
  * All sums over particles use whole numbers. Whole-number addition gives the
@@ -13,6 +14,11 @@ export const N = 256;
 export const M = 128;
 export const MAX_STEPS = 6000;
 export const SWEEPS = 6;
+/** Totals gathered each step, and vec4f per logged step. */
+export const TALLIES = 24;
+export const LOG_VECS = 5;
+/** Angle the bells' beat turns through per unit of time. */
+export const BEAT = 2;
 
 const common = /* wgsl */ `
 const N: i32 = ${N};
@@ -21,6 +27,12 @@ const MAX_STEPS: u32 = ${MAX_STEPS}u;
 const FIX: f32 = 262144.0;
 const COARSE_FIX: f32 = 1048576.0;
 const DEAD: u32 = 256u;
+const HUM_SPEED: f32 = 4.0;
+const HUM_HEAT: f32 = 0.05;
+const SING: f32 = 1.0;
+const PULL: f32 = 0.02;
+const LANTERN_HOT: f32 = 1.5;
+const BEAT: f32 = ${BEAT}.0;
 
 struct Params {
   count: u32,
@@ -36,15 +48,17 @@ struct Params {
   cooling: f32,
   pad1: f32,
 }
-struct Mat { a: vec4f, b: vec4f, c: vec4f }
+struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
+// One coarse cell of the hum and of the lodestone pull.
+struct Hum { u: f32, v: f32, loud: f32, pull: f32, nextPull: f32, pad: f32 }
 struct Globals {
   time: f32, dt: f32, level: f32, chain: f32,
   made: f32, stopAt: f32, done: u32, step: u32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 8>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
 `;
 
 const helpers = /* wgsl */ `
@@ -64,7 +78,16 @@ fn squeeze(id: u32, volume: f32) -> f32 {
 }
 `;
 
-export const scatterWGSL = common + helpers + /* wgsl */ `
+/** Stirring a thick piece about costs effort. This is the share of the motion within it that is lost this step. */
+const thick = /* wgsl */ `
+fn drag(id: u32, turned: f32, volume: f32, dt: f32) -> f32 {
+  let kind = mats[id].c.w;
+  if (kind == 0.0) { return 0.0; }
+  return 1.0 - exp(-8.0 * dt * volume * mix(mats[id].e.z, mats[id].e.w, turned) / density(id));
+}
+`;
+
+const scatter = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -91,7 +114,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let affine = mat2x2f(
     vec2f(mass * p.C.x + push, mass * p.C.y),
     vec2f(mass * p.C.z, mass * p.C.w + push),
-  );
+  )${hum ? ` - mass * drag(id, p.burned, p.volume, G.dt)
+    * mat2x2f(p.C.x, 0.5 * (p.C.y + p.C.z), 0.5 * (p.C.y + p.C.z), p.C.w)` : ''};
   let base = vec2i(p.pv.xy - 0.5);
   let fx = p.pv.xy - vec2f(base);
   let w = weights(fx);
@@ -109,6 +133,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   }
 }
 `;
+
+export const scatterWGSL = scatter(false);
+export const scatterHumWGSL = scatter(true);
 
 export const gridWGSL = common + /* wgsl */ `
 @group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
@@ -133,14 +160,29 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-export const gatherWGSL = common + helpers + /* wgsl */ `
+const gather = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(5) var<storage, read> flow: array<vec2f>;
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(6) var<storage, read_write> coarse: array<atomic<i32>>;
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
-@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, 16>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
 
+${hum ? `
+@group(0) @binding(12) var<storage, read_write> stir: array<atomic<i32>>;
+@group(0) @binding(13) var<storage, read> hum: array<Hum>;
+struct Around { loud: f32, pull: vec2f }
+fn listen(pos: vec2f) -> Around {
+  let q = clamp(pos * 0.5 - 0.5, vec2f(0.0), vec2f(f32(M) - 1.001));
+  let b = vec2i(q);
+  let f = q - vec2f(b);
+  let i = b.y * M + b.x;
+  let h00 = hum[i]; let h10 = hum[i + 1]; let h01 = hum[i + M]; let h11 = hum[i + M + 1];
+  let loud = mix(mix(h00.loud, h10.loud, f.x), mix(h01.loud, h11.loud, f.x), f.y);
+  let pull = vec2f(mix(h10.pull - h00.pull, h11.pull - h01.pull, f.y), mix(h01.pull - h00.pull, h11.pull - h10.pull, f.x));
+  return Around(loud, pull);
+}
+` : ''}
 fn sampleChain(pos: vec2f) -> f32 {
   let q = clamp(pos * 0.5 - 0.5, vec2f(0.0), vec2f(f32(M) - 1.001));
   let b = vec2i(q);
@@ -185,6 +227,32 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
         p.heat += q * max(-change, 0.0);
       }
       let was = p.burned;
+${hum ? `
+      let around = listen(p.pv.xy);
+      let kind = u32(mats[id].c.w);
+      // Whatever is soaked up from the hum, or lost to thickness, becomes heat.
+      p.heat += dt * HUM_HEAT * mats[id].f.y * around.loud;
+      if (kind != 0u) {
+        let k = drag(id, was, before, dt);
+        let shear = 0.5 * (C.y + C.z);
+        p.heat += 0.125 * k * (2.0 - k) * (C.x * C.x + C.w * C.w + 2.0 * shear * shear);
+        let d = mats[id].d;
+        let stirred = p.heat * mats[id].e.x + around.loud * mats[id].e.y;
+        let want = smoothstep(d.x - d.y, d.x + d.y, stirred);
+        if (kind == 1u) {
+          p.burned = mix(was, want, 1.0 - exp(-dt * d.z));
+        } else if (kind == 2u) {
+          p.burned = max(was, mix(was, want, 1.0 - exp(-dt * d.z)));
+        } else if (kind == 3u) {
+          let struck = max(-change, 0.0) / before * d.z;
+          p.burned = (1.0 - (1.0 - was) * exp(-struck)) * exp(-dt * mix(0.05, 1.0, want));
+        } else {
+          let hot = smoothstep(LANTERN_HOT, 2.0 * LANTERN_HOT, p.heat);
+          p.burned = min(was + dt * d.z * want, 1.0) * exp(-dt * hot);
+        }
+        if (mats[id].f.w > 0.0) { v += dt * PULL * mats[id].f.w * (1.0 - was) * around.pull; }
+      }
+` : ''}
       if (id == 4u) {
         let ticks = p.tag >> 16u;
         if (ticks != 65535u) {
@@ -211,6 +279,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   if (id == 1u) { atomicAdd(&tally[1], u32(round(p.burned * 4096.0))); }
   if (id == 5u) { atomicAdd(&tally[2], u32(round(p.burned * 4096.0))); }
+  ${hum ? 'if (id >= 8u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
   if ((p.tag & DEAD) != 0u) { return; }
 
   let sound = sqrt(mats[id].a.y * pow(min(p.volume, 1.0), -mats[id].a.z) / density(id)
@@ -226,7 +295,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
   // Lay down what this particle does to the chain reaction, per coarse cell.
   let mass = density(id) / P.perCell * 0.25;
-  let part = vec3f(mats[id].b.y * (1.0 - p.burned), mats[id].b.z, mats[id].b.w) * mass;
+  let part = vec3f(mats[id].b.y * (1.0 - p.burned), mats[id].b.z${hum ? ' * mix(1.0, mats[id].d.w, p.burned)' : ''}, mats[id].b.w) * mass;
+  ${hum ? `// The same for the hum: slowing, soaking up, singing and pulling.
+  let live = mats[id].f * vec4f(1.0, 1.0, p.burned, 1.0 - p.burned) * (0.25 / P.perCell);
+  if (id == 14u) { atomicAdd(&tally[18], u32(round(min(listen(p.pv.xy).loud, 20.0) * 256.0))); }` : ''}
   let q = p.pv.xy * 0.5 - 0.5;
   let b = vec2i(floor(q));
   let f = q - vec2f(b);
@@ -239,8 +311,69 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       atomicAdd(&coarse[n], i32(round(part.x * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 1], i32(round(part.y * w * COARSE_FIX)));
       atomicAdd(&coarse[n + 2], i32(round(part.z * w * COARSE_FIX)));
+      ${hum ? `let s = (c.y * M + c.x) * 4;
+      atomicAdd(&stir[s], i32(round(live.x * w * COARSE_FIX)));
+      atomicAdd(&stir[s + 1], i32(round(live.y * w * COARSE_FIX)));
+      atomicAdd(&stir[s + 2], i32(round(live.z * w * COARSE_FIX)));
+      atomicAdd(&stir[s + 3], i32(round(live.w * w * COARSE_FIX)));` : ''}
     }
   }
+}
+`;
+
+export const gatherWGSL = gather(false);
+export const gatherHumWGSL = gather(true);
+
+/**
+ * The hum is a plain wave on the coarse grid: each cell is tugged toward the
+ * height of its neighbours. Bells drive it up and down on one shared beat.
+ * The lodestone pull creeps outward from each stone and fades with distance.
+ */
+export const rippleWGSL = common + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(12) var<storage, read_write> stir: array<atomic<i32>>;
+@group(0) @binding(13) var<storage, read_write> hum: array<Hum>;
+
+fn at(x: i32, y: i32) -> vec2f {
+  if (x < 0 || y < 0 || x >= M || y >= M) { return vec2f(0.0); }
+  let i = y * M + x;
+  return vec2f(hum[i].u, hum[i].pull);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let x = i32(gid.x);
+  let y = i32(gid.y);
+  let i = y * M + x;
+  let slow = f32(atomicExchange(&stir[i * 4], 0)) / COARSE_FIX;
+  let muffle = f32(atomicExchange(&stir[i * 4 + 1], 0)) / COARSE_FIX;
+  let sing = f32(atomicExchange(&stir[i * 4 + 2], 0)) / COARSE_FIX;
+  let stone = f32(atomicExchange(&stir[i * 4 + 3], 0)) / COARSE_FIX;
+  let around = at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1);
+  let speed = 0.5 * HUM_SPEED / (1.0 + slow);
+  // The rim of the board swallows the hum, so nothing comes back from the edge.
+  let rim = 1.0 - smoothstep(0.0, 10.0, f32(min(min(x, y), min(M - 1 - x, M - 1 - y))));
+  let tug = speed * speed * (around.x - 4.0 * hum[i].u) + SING * sing * sin(BEAT * G.time);
+  hum[i].v = (hum[i].v + G.dt * tug) * exp(-G.dt * (muffle + 0.004 + rim));
+  hum[i].nextPull = hum[i].pull + G.dt * (0.8 * (around.y - 4.0 * hum[i].pull) - 0.01 * hum[i].pull + stone);
+}
+`;
+
+export const settleWGSL = common + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
+@group(0) @binding(13) var<storage, read_write> hum: array<Hum>;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let i = gid.y * u32(M) + gid.x;
+  hum[i].u += G.dt * hum[i].v;
+  hum[i].pull = hum[i].nextPull;
+  let swing = hum[i].v / BEAT;
+  hum[i].loud = mix(hum[i].loud, 2.0 * swing * swing, 1.0 - exp(-G.dt / 2.5));
+  atomicAdd(&tally[19], u32(round(min(hum[i].loud, 200.0) * 1024.0)));
 }
 `;
 
@@ -249,7 +382,7 @@ export const prepareWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(6) var<storage, read_write> coarse: array<atomic<i32>>;
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
-@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, 16>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
 @group(0) @binding(9) var<storage, read_write> field: array<vec4f>;
 
 @compute @workgroup_size(8, 8)
@@ -296,7 +429,7 @@ export const sweepBlackWGSL = sweep(1);
 export const tallyWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
-@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, 16>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
 @group(0) @binding(9) var<storage, read> field: array<vec4f>;
 
 @compute @workgroup_size(8, 8)
@@ -309,7 +442,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
 export const controlWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read_write> G: Globals;
-@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, 16>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
 @group(0) @binding(10) var<storage, read_write> log: array<vec4f>;
 
 fn take(i: u32) -> f32 { return f32(atomicExchange(&tally[i], 0u)); }
@@ -336,10 +469,12 @@ fn main() {
   G.level = clamp(G.level + G.dt * growth, P.startLevel, 14.0);
   G.time += G.dt;
 
-  let row = G.step * 3u;
+  let row = G.step * ${LOG_VECS}u;
   log[row] = vec4f(G.time, G.dt, G.chain, G.level);
   log[row + 1u] = vec4f(coreBurned, fuelBurned, squeezed / alive, peak);
   log[row + 2u] = vec4f(cx / alive, cy / alive, fastest, alive);
+  log[row + 3u] = vec4f(take(10u), take(11u), take(12u), take(16u)) / 4096.0;
+  log[row + 4u] = vec4f(take(17u) / 4096.0, take(18u) / 256.0, take(19u) / 1024.0 / f32(M * M), 0.0);
   G.step += 1u;
 
   // Stop a little after a real burst, or when time runs out on a dud.
@@ -355,7 +490,7 @@ fn main() {
 `;
 
 export const drawParticlesWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -389,7 +524,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   // Stretched material is drawn bigger and fainter, so a burst reads as glowing gas.
   let swell = 1.0 + gas * clamp(sqrt(p.volume) - 1.0, 0.0, 2.2);
   let size = (select(0.64, 0.86, P.perCell == 2.0) + 0.35 * gas) * swell / sqrt(P.perCell);
-  let at = (p.pv.xy + corner * size) / f32(N) * 2.0 - 1.0;
+  let at = (p.pv.xy - view.back * p.pv.zw + corner * size) / f32(N) * 2.0 - 1.0;
   out.at = vec4f(at.x * view.zoom, -at.y * view.zoom, 0.0, 1.0);
   if ((p.tag & DEAD) != 0u) { out.at = vec4f(2.0, 2.0, 0.0, 1.0); }
   out.uv = corner;
@@ -397,9 +532,11 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     out.colour = ramp(log(1.0 + p.heat) / 7.0);
   } else if (view.mode == 2.0) {
     out.colour = ramp(log2(1.0 / p.volume + 1.0) / 3.6);
+  } else if (view.mode == 3.0) {
+    out.colour = mats[id].c.xyz * 0.22 + mats[id].g.xyz * 0.7 * select(0.0, p.burned, id >= 8u);
   } else {
     let hot = mix(vec3f(1.0, 0.66, 0.36), vec3f(1.0, 0.95, 0.86), smoothstep(0.35, 0.9, warm));
-    var base = mats[id].c.xyz;
+    var base = select(mats[id].c.xyz, mix(mats[id].c.xyz, mats[id].g.xyz, p.burned), id >= 8u);
     if (id == 4u) {
       // Spent charge dims to smoke behind a bright burn front, so the core stays easy to see.
       let front = p.burned * (1.0 - p.burned) * 4.0;
@@ -408,7 +545,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     out.colour = mix(base, hot * view.light, smoothstep(0.1, 0.55, warm));
   }
   out.glow = gas;
-  out.fade = 1.0 / pow(swell, 1.3);
+  out.fade = mix(1.0, 1.0 / (1.0 + 0.12 * max(p.volume - 1.0, 0.0)), view.thin) / pow(swell, 1.3);
   return out;
 }
 
@@ -422,7 +559,7 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const drawHazeWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -446,6 +583,36 @@ fn fs(in: Out) -> @location(0) vec4f {
   let a = mix(mix(phi[i], phi[i + 1], f.x), mix(phi[i + M], phi[i + M + 1], f.x), f.y);
   let glow = clamp(log2(1.0 + a * 900.0) / 7.0, 0.0, 1.0);
   let c = vec3f(0.16, 0.78, 0.74) * glow * glow * view.level;
+  return vec4f(c, 0.0);
+}
+`;
+
+/** Crests of the hum are warm and troughs are cool, so overlapping rings show where they add up and where they cancel. */
+export const drawHumWGSL = common + /* wgsl */ `
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
+@group(0) @binding(13) var<storage, read> hum: array<Hum>;
+@group(0) @binding(11) var<uniform> view: View;
+
+struct Out { @builtin(position) at: vec4f, @location(0) uv: vec2f }
+
+@vertex
+fn vs(@builtin(vertex_index) v: u32) -> Out {
+  var out: Out;
+  let c = vec2f(f32((v << 1u) & 2u), f32(v & 2u));
+  out.at = vec4f(c * 2.0 - 1.0, 0.0, 1.0);
+  out.uv = vec2f(c.x, 1.0 - c.y);
+  return out;
+}
+
+@fragment
+fn fs(in: Out) -> @location(0) vec4f {
+  let q = clamp(((in.uv - 0.5) / view.zoom + 0.5) * f32(M) - 0.5, vec2f(0.0), vec2f(f32(M) - 1.001));
+  let b = vec2i(q);
+  let f = q - vec2f(b);
+  let i = b.y * M + b.x;
+  let swing = mix(mix(hum[i].v, hum[i + 1].v, f.x), mix(hum[i + M].v, hum[i + M + 1].v, f.x), f.y) / BEAT;
+  let tint = select(vec3f(0.25, 0.5, 1.0), vec3f(1.0, 0.72, 0.3), swing > 0.0);
+  let c = tint * (1.0 - exp(-abs(swing) * 1.2)) * mix(0.35, 0.8, f32(view.mode == 3.0));
   return vec4f(c, 0.0);
 }
 `;

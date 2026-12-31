@@ -18,6 +18,8 @@ export interface GameEvents {
   fired: { design: Design; rest: number };
   /** New readings came back while a shot runs, oldest first. */
   readings: Reading[];
+  /** The step on show, while a shot runs and while its replay is played or dragged. */
+  playhead: { reading: Reading; step: number; steps: number; playing: boolean };
   /** The countdown was held, or a shot was stopped or cleared away. */
   cleared: void;
   /** A shot ran to its end. Stopped shots do not count. */
