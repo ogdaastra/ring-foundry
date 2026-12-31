@@ -84,9 +84,11 @@
 .result:not(:empty) ~ :is(blockquote, .brief, .issued) { display: none; }
 
 /* Citations come down over the top corner of the board, clear of the goals, the report and the replay bar. */
-.slips { position: absolute; left: 0.8rem; top: 0.8rem; display: grid; gap: 0.5rem; z-index: 5; }
-.slip { width: 17rem; display: grid; text-align: left; background: var(--paper); color: var(--paper-ink); font: 400 0.9rem/1.35 var(--type); padding: 0.6rem 0.8rem; border: 0; border-left: 5px solid var(--red); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: slip 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.slips { position: absolute; left: 0.8rem; top: 0.8rem; display: grid; gap: 0.5rem; z-index: 5; pointer-events: none; }
+.slip { pointer-events: auto; width: 17rem; display: grid; text-align: left; background: var(--paper); color: var(--paper-ink); font: 400 0.9rem/1.35 var(--type); padding: 0.6rem 0.8rem; border: 0; border-left: 5px solid var(--red); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: slip 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .slip strong { font-size: 1.05rem; }
+/* While somebody is drawing, the pointer goes through to the board. */
+body:not([data-mode='done']) .slip { pointer-events: none; opacity: 0.6; }
 @keyframes slip { from { transform: translateY(-1.5rem); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .slip { animation: none; } }
 
