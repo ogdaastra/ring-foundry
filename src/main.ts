@@ -188,7 +188,7 @@ function putOnBoard() {
   settled.then((value) => {
     if (mine !== round || Number.isNaN(value)) return;
     rest = value;
-    $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
+    $('rest-note').textContent = isEmpty() ? '' : !editor.drawing.cells.includes(MAT.core) ? 'The chain only grows above 1, and it needs a core.' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
     tell('rest', { design: design(), chain: value });
   }).catch(broke);

@@ -296,7 +296,7 @@ fn fs(in: Out) -> @location(0) vec4f {
   }
 
   // The plate is lit only by the shot and a dim lamp overhead.
-  let far = read(wide, uv).rgb;
+  let far = 0.5 * smoothRead(wide, uv).rgb;
   let e = 0.03;
   let lean = vec2f(dot(read(wide, uv + vec2f(e, 0.0)).rgb - read(wide, uv - vec2f(e, 0.0)).rgb, vec3f(1.0)),
                    dot(read(wide, uv + vec2f(0.0, e)).rgb - read(wide, uv - vec2f(0.0, e)).rgb, vec3f(1.0)));

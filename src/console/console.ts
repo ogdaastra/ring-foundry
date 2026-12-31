@@ -80,6 +80,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
 
   function look(design: Design) {
     lay(design);
+    restMeter.el.classList.toggle('unused', !design.cells.includes(MAT.core));
     const board = boardOf(design);
     push0 = arrival(board);
     scope.show(push0);
@@ -136,7 +137,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   game.on('rest', ({ design, chain }) => {
     rest = chain;
     restMeter.set(chain);
-    locks.rest.set(design.cells.includes(MAT.core) && chain < 1 ? 'on' : 'off');
+    locks.rest.set(chain < 1 && design.cells.some(Boolean) ? 'on' : 'off');
     if (document.body.dataset.mode === 'design') idle();
   });
   game.on('count', ({ left, of }) => { if (left === of) { idle(); roll(); } });
