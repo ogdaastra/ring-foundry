@@ -34,13 +34,13 @@ jobs:
           - drawing
           - share
           - console
-          - missions first
           - missions drawing
           - missions playing
           - missions letters, whole lastLetter
           - missions sandbox, rooms glide
           - missions orders
           - rooms range
+          - rooms views, missions first
           - rooms museum
           - rooms visits
           - effects even

@@ -1,5 +1,6 @@
 // Visits the test range and the museum with mouse and keyboard, both after a real shot. Name some parts to run only those:
 //   range    the test range, before and after a shot
+//   views    its cameras, and keys that must not reach the board
 //   museum   walking, the list of exhibits, and opening a design from the wall
 //   visits   the Next button goes round every exhibit
 //   glide    choosing an exhibit walks there, across a doorway, and both rooms without 3D
@@ -50,7 +51,6 @@ async function range() {
   const stored = await fire(page);
   check('the shot is remembered', stored.length === 1 && stored[0].outcome.score > 0, `score ${stored[0]?.outcome.score}`);
 
-  const before = await page.evaluate(() => document.getElementById('name').value + document.body.dataset.mode);
   await door(page, 'range').click();
   await inRange(page);
   const burst = await page.evaluate(() => document.querySelector('.room3d').range.burst());
@@ -60,6 +60,17 @@ async function range() {
   const at8 = await rangeNow(page);
   check('the cloud has risen after 8 seconds', at8.top > 20, JSON.stringify(at8));
   await look(page, 'range');
+  quiet(problems);
+}
+
+async function views() {
+  const page = await small(480, 360);
+  const problems = watch(page);
+  await page.goto(`${url}#blind`);
+  await page.waitForFunction(() => !document.getElementById('fire').disabled);
+  const before = await page.evaluate(() => document.getElementById('name').value + document.body.dataset.mode);
+  await door(page, 'range').click();
+  await inRange(page);
   for (const view of ['hill', 'kite', 'close', 'bunker']) {
     await page.click(`[data-view=${view}]`);
     check(`view ${view}`, (await rangeNow(page)).view === view);
@@ -113,7 +124,7 @@ async function museum() {
 }
 
 async function visits() {
-  const page = await small(480, 360);
+  const page = await small(320, 240);
   const problems = watch(page);
   await page.goto(`${url}#blind`);
   await door(page, 'museum').click();
@@ -163,4 +174,4 @@ async function glide() {
   check('without 3D the range says so', await flat.locator('.room3d p').first().isVisible(), (await flat.locator('.room3d').innerText()).replace(/\s+/g, ' ').slice(0, 160));
 }
 
-await parts({ range, museum, visits, glide });
+await parts({ range, views, museum, visits, glide });

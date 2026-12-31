@@ -28,7 +28,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules. No browser or build needed. Add check names to run only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first. Add `even`, `bells` or `page` to run only those parts |
-| `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first. Add `range`, `museum`, `visits` or `glide` to run only those parts |
+| `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first. Add `range`, `views`, `museum`, `visits` or `glide` to run only those parts |
 | `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first. Add `firstVisit`, `rooms` or `lastLetter` to run only those parts |
 | `npm run test:gpu` | Physics promises on real shots, such as repeats that match exactly. No browser or build needed |
 
