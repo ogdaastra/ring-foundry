@@ -418,7 +418,7 @@ async function start() {
   startEffects(game);
   const { begin } = await startMissions(game);
   // It also covers the moment the graphics card needs to get ready.
-  if (!linked && !session.id && isNew()) welcome(begin);
+  if (!linked && !session.id && isNew() && !document.querySelector('dialog[open]')) welcome(begin);
   await startSim();
   requestAnimationFrame(frame);
 }

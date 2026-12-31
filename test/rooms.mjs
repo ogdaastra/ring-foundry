@@ -113,6 +113,7 @@ try {
 
   // Without WebGL the history can still be read.
   const flat = await (await browser.newContext()).newPage();
+  watch(flat);
   await flat.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };
