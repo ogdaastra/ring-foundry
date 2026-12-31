@@ -15,6 +15,13 @@
   <div class="files">
     <button type="button" id="new">New</button>
     <button type="button" id="designs">Designs</button>
+    <button type="button" id="share">Share</button>
+  </div>
+  <div class="shared" id="shared" hidden>
+    <span id="shared-text" role="status"></span>
+    <button type="button" id="shared-keep">Keep a copy</button>
+    <button type="button" id="shared-leave">Back to my design</button>
+    <button type="button" id="shared-close">Close</button>
   </div>
   <p>The materials and physics are invented.</p>
 </header>
@@ -66,6 +73,11 @@
       <ul id="checks"></ul>
     </div>
     <article class="report" id="last"></article>
+    <details class="check" id="scatter">
+      <summary>Scatter</summary>
+      <p>Nudges the particles about. The same number always gives the same shot, and another gives a slightly different one.</p>
+      <div class="row"><input type="number" id="seed" aria-label="Scatter number" min="0" max="999999" step="1"><button type="button" id="reseed">Random</button></div>
+    </details>
     <details class="check">
       <summary>Keys</summary>
       <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
@@ -96,6 +108,14 @@
   <ul data-list="mine"></ul>
   <h3>Shots from this design</h3>
   <ul data-list="shots"></ul>
+</dialog>
+
+<dialog id="share-box" class="small" aria-labelledby="share-title">
+  <div class="library-head"><h2 id="share-title">Share this design</h2><button type="button" id="share-close">Close</button></div>
+  <p>Anyone who opens this link gets their own copy. The whole design is inside the link, so nothing is uploaded, and changes you make later do not reach it.</p>
+  <div class="row"><input id="share-link" aria-label="Link to this design" readonly><button type="button" id="share-copy">Copy link</button></div>
+  <p id="share-long" hidden></p>
+  <p id="share-said" role="status"></p>
 </dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
