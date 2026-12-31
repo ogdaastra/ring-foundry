@@ -1,10 +1,10 @@
-import { BOARD, MAX_RADIUS, VIEW_CELLS, litBy, type Drawing } from '../sim/board';
+import { BOARD, REACH, VIEW_CELLS, litBy, type Drawing } from '../sim/board';
 import { MAT, MATERIALS, MATERIAL_NAMES } from '../sim/materials';
 import { History } from './history';
 import { CellPainter, VIEW_START } from './paint';
 import { cornersOf, flipped, holds, liftAt, liftInside, middleOf, putDown, resized, same, toBoard, toPiece, type Piece } from './piece';
 import { stampOutline } from './shapes';
-import { applyStroke, brushCentre, discCentre, discRadius, fromCentre, reflect, ringStart, turned, usesWidth, wrapLayer, type Point, type Settings } from './strokes';
+import { applyStroke, brushCentre, discCentre, discRadius, fromCentre, reflect, ringStart, turned, usesWidth, WIDEST, wrapLayer, type Point, type Settings } from './strokes';
 
 const C = BOARD / 2;
 export const MAX_BRUSH = 30;
@@ -55,7 +55,7 @@ const STILL = 1.5;
 
 /** The drawing board: pointer and keyboard input, undo, and the picture on the canvas. */
 export class Editor {
-  readonly settings: Settings = { tool: 'ring', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true };
+  readonly settings: Settings = { tool: 'shape', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true };
   private g: CanvasRenderingContext2D;
   private painter = new CellPainter();
   private history!: History;
@@ -377,7 +377,7 @@ export class Editor {
         return e.preventDefault();
       }
       const from = this.pointer ?? [C, C];
-      const clamp = (v: number) => Math.max(C - MAX_RADIUS, Math.min(C + MAX_RADIUS, v));
+      const clamp = (v: number) => Math.max(C - REACH + 0.5, Math.min(C + REACH - 0.5, v));
       this.pointer = [clamp(from[0] + way[0] * far), clamp(from[1] + way[1] * far)];
       this.byKeyboard = true;
       this.extend([this.pointer]);
@@ -426,14 +426,17 @@ export class Editor {
     const line = (a: Point, b: Point) => { g.beginPath(); g.moveTo(X(a[0]), X(a[1])); g.lineTo(X(b[0]), X(b[1])); g.stroke(); };
     g.clearRect(0, 0, size, size);
 
-    // Guides: rings every ten cells, a cross at the centre, and the limit.
+    // Guides: squares of ten cells, with every fifth line and the middle ones brighter. The Ring tool gets rings instead.
     g.lineWidth = ink;
     g.strokeStyle = 'rgba(236, 228, 208, 0.07)';
-    for (let r = 10; r < MAX_RADIUS; r += 10) circle(C, C, r);
-    line([C - MAX_RADIUS, C], [C + MAX_RADIUS, C]);
-    line([C, C - MAX_RADIUS], [C, C + MAX_RADIUS]);
-    g.strokeStyle = 'rgba(236, 228, 208, 0.3)';
-    circle(C, C, MAX_RADIUS);
+    const rings = this.settings.tool === 'ring';
+    if (rings) for (let r = 10; r < WIDEST; r += 10) circle(C, C, r);
+    for (let d = 10 - REACH; d < REACH; d += 10) {
+      if (rings && d) continue;
+      g.strokeStyle = `rgba(236, 228, 208, ${d === 0 ? 0.16 : d % 50 ? 0.05 : 0.1})`;
+      line([C - REACH, C + d], [C + REACH, C + d]);
+      line([C + d, C - REACH], [C + d, C + REACH]);
+    }
 
     this.painter.update(now.cells, Math.max(3, Math.ceil(k)));
     g.imageSmoothingEnabled = true;
@@ -442,9 +445,9 @@ export class Editor {
     if (this.settings.mirror > 1 && this.settings.tool !== 'move' && this.settings.tool !== 'ring') {
       g.setLineDash([5 * ink, 5 * ink]);
       g.strokeStyle = 'rgba(255, 181, 71, 0.55)';
-      const d = MAX_RADIUS * Math.SQRT1_2;
-      line([C, C - MAX_RADIUS], [C, C + MAX_RADIUS]);
-      if (this.settings.mirror > 2) line([C - MAX_RADIUS, C], [C + MAX_RADIUS, C]);
+      const d = REACH;
+      line([C, C - REACH], [C, C + REACH]);
+      if (this.settings.mirror > 2) line([C - REACH, C], [C + REACH, C]);
       if (this.settings.mirror > 4) { line([C - d, C - d], [C + d, C + d]); line([C - d, C + d], [C + d, C - d]); }
       g.setLineDash([]);
     }
@@ -513,7 +516,7 @@ export class Editor {
     } else if (settings.tool === 'ring') {
       const a = ringStart(this.drawing.cells, from, snap);
       if (stroke) {
-        const b = Math.min(Math.round(fromCentre(pointer)), MAX_RADIUS);
+        const b = Math.min(Math.round(fromCentre(pointer)), WIDEST);
         circle(C, C, a);
         circle(C, C, b);
         label = `${Math.min(a, b)} to ${Math.max(a, b)}, ${Math.abs(a - b)} thick`;

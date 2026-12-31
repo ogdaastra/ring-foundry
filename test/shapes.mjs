@@ -25,6 +25,16 @@ try {
   const undo = () => page.keyboard.press('Control+z');
 
   await pick('New');
+  check('a new board starts with the Shape tool', await page.locator('#tools [aria-pressed=true]').innerText() === 'Shape');
+  // Nothing about the board is round: a box can fill it to the corners.
+  await pick('Box');
+  await pick('Foam');
+  await drag([[-99.5, -99.5], [99.5, 99.5]]);
+  check('the whole board can be drawn on', await count(7) === 40_000, String(await count(7)));
+  await page.selectOption('#count', 'off');
+  await look('full');
+  await undo();
+  await pick('Core');
   await pick('Shape');
   const bean = Array.from({ length: 40 }, (_, i) => { const a = (i / 40) * Math.PI * 2; const r = 16 + 4 * Math.sin(2 * a); return [Math.cos(a) * r, Math.sin(a) * r]; });
   await drag(bean);
@@ -127,7 +137,20 @@ try {
   const reach = await page.evaluate(() => { const t = document.querySelector('.tools'); return t.scrollHeight <= t.clientHeight && t.scrollWidth <= t.clientWidth; });
   check('every tool fits a small laptop screen', steady && reach);
 
+  await pick('New');
+  await pick('Box');
+  await pick('Shell');
+  await drag([[-97.5, -97.5], [98.5, -39.5]]);
+  await pick('Charge');
+  await drag([[-90, -90], [-60, -48]]);
+  await pick('Core');
+  await drag([[40, -90], [90, -48]]);
+  await pick('Spark');
+  await click([-85, -70]);
+  await look('corner');
+  check('a design can sit in a corner with nothing cut off', await count(2) + await count(4) + await count(1) === 197 * 59, String(await count(2)));
   // Fire it half way through another shape, which must be finished first.
+  await pick('Shape');
   await pick('Foam');
   await click([70, 40]); await click([78, 40]); await click([78, 48]);
   await page.selectOption('#count', 'off');

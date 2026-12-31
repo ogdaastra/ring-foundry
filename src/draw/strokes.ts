@@ -1,5 +1,5 @@
 import { MAX_SPARKS, inBounds, sparkCircle } from '../design';
-import { BOARD, MAX_RADIUS, type Drawing, type Spark } from '../sim/board';
+import { BOARD, REACH, onBoard, type Drawing, type Spark } from '../sim/board';
 import { MAT } from '../sim/materials';
 import { alongEdge, distanceTo, evenly, hollow, inside, nearestCell, patch, stampOutline, steady, type Mask, type Stamp } from './shapes';
 
@@ -36,6 +36,8 @@ export const usesWidth = (s: Settings) => s.tool === 'brush' || s.tool === 'line
 
 const C = BOARD / 2;
 const SPARK_REACH = 4;
+/** Rings can grow until they reach the corners. */
+export const WIDEST = Math.ceil(REACH * Math.SQRT2);
 
 export const fromCentre = ([x, y]: Point) => Math.hypot(x - C, y - C);
 
@@ -54,7 +56,7 @@ const edgesOf = new WeakMap<Uint8Array, number[]>();
 export function ringEdges(cells: Uint8Array): number[] {
   const known = edgesOf.get(cells);
   if (known) return known;
-  const counts = Array.from({ length: MAX_RADIUS + 1 }, () => new Map<number, number>());
+  const counts = Array.from({ length: REACH }, () => new Map<number, number>());
   for (let y = 0; y < BOARD; y++) {
     for (let x = 0; x < BOARD; x++) {
       const band = counts[Math.floor(fromCentre([x + 0.5, y + 0.5]))];
@@ -76,7 +78,7 @@ export function ringEdges(cells: Uint8Array): number[] {
 export function ringStart(cells: Uint8Array, at: Point, snap: boolean): number {
   const r = fromCentre(at);
   const near = snap ? [0, ...ringEdges(cells)].filter((e) => Math.abs(e - r) <= 3).sort((a, b) => Math.abs(a - r) - Math.abs(b - r)) : [];
-  return near[0] ?? Math.min(Math.round(r), MAX_RADIUS);
+  return near[0] ?? Math.min(Math.round(r), WIDEST);
 }
 
 /** Centre of a disc: the middle of the board when close to it, otherwise the nearest cell corner. */
@@ -177,7 +179,7 @@ export function applyStroke(base: Drawing, path: Point[], s: Settings): Drawing 
   } else if (s.tool === 'ring') {
     const a = ringStart(base.cells, from, s.snap);
     const b = Math.round(fromCentre(to));
-    round([C, C], Math.min(a, b), Math.min(Math.max(a, b), MAX_RADIUS));
+    round([C, C], Math.min(a, b), Math.min(Math.max(a, b), WIDEST));
   } else if (s.tool === 'shape') {
     if (path.length > 2) area(inside(s.smooth ? steady(path) : path));
   } else if (s.tool === 'stamp') {
@@ -252,7 +254,7 @@ function markSparks(base: Drawing, path: Point[], s: Settings): Drawing {
   const spots = (at: Point) => reflect([half(at[0]), half(at[1])], s.mirror);
   const without = (gone: Point[]) => base.sparks.filter((spark) => !gone.some((spot) => near(spark, spot, SPARK_REACH)));
   const add = (sparks: Spark[], at: Point) => {
-    if (fromCentre(at) >= MAX_RADIUS) return;
+    if (!onBoard(at)) return;
     for (const spot of spots(at)) if (sparks.length < MAX_SPARKS && !sparks.some((o) => near(o, spot, SPARK_REACH))) sparks.push(spot);
   };
   if (!s.material) {
@@ -273,14 +275,15 @@ function markSparks(base: Drawing, path: Point[], s: Settings): Drawing {
 export function edgeSparks(base: Drawing, count: number): Drawing {
   const mask = base.cells.map((id) => (id === MAT.charge ? 1 : 0));
   const sparks = alongEdge(mask, Math.min(count, MAX_SPARKS), 1.5)
-    .map(([x, y]): Spark => [half(x), half(y)]).filter((p) => fromCentre(p) < MAX_RADIUS);
+    .map(([x, y]): Spark => [half(x), half(y)]).filter(onBoard);
   return sparks.length ? { cells: base.cells, sparks } : base;
 }
 
 /** Replaces every spark with an even circle of them, just inside the outer edge of the charge. */
 export function spreadSparks(base: Drawing, count: number): Drawing {
   const edge = (a: number) => {
-    for (let r = MAX_RADIUS; r > 0; r -= 0.25) {
+    for (let r = WIDEST; r > 0; r -= 0.25) {
+      if (!onBoard([C + Math.cos(a) * r, C + Math.sin(a) * r])) continue;
       if (base.cells[Math.floor(C + Math.sin(a) * r) * BOARD + Math.floor(C + Math.cos(a) * r)] === MAT.charge) return r;
     }
     return 0;

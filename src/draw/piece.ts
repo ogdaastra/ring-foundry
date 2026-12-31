@@ -1,7 +1,7 @@
 import { MAX_SPARKS, inBounds } from '../design';
-import { BOARD, MAX_RADIUS, litBy, type Drawing, type Spark } from '../sim/board';
+import { BOARD, litBy, onBoard, type Drawing, type Spark } from '../sim/board';
 import { distanceTo, inside, nearestCell, patch, type Mask } from './shapes';
-import { fromCentre, type Point } from './strokes';
+import type { Point } from './strokes';
 
 /**
  * Something picked up off the board. It keeps its cells as they were lifted, so
@@ -118,7 +118,7 @@ export function putDown(p: Piece): Drawing {
     }
   }
   const landed = p.sparks.map(([x, y]) => toBoard(p, [x - p.middle[0], y - p.middle[1]]))
-    .map(([x, y]): Spark => [Math.round(x * 16) / 16, Math.round(y * 16) / 16]).filter((s) => fromCentre(s) < MAX_RADIUS);
+    .map(([x, y]): Spark => [Math.round(x * 16) / 16, Math.round(y * 16) / 16]).filter(onBoard);
   return { cells, sparks: [...p.base.sparks, ...landed].slice(0, MAX_SPARKS) };
 }
 

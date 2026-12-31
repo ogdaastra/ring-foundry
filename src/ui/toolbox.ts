@@ -5,16 +5,16 @@ import { CLOSED, usesWidth, type Mirror, type Tool } from '../draw/strokes';
 import { MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
-  { id: 'ring', label: 'Ring', key: 'r', how: 'Press where the ring starts and drag to where it ends. Rings always share the centre of the board.',
-    icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>' },
-  { id: 'disc', label: 'Disc', key: 'd', how: 'Press at the middle and drag outward. It works anywhere on the board.',
-    icon: '<circle cx="12" cy="12" r="8" fill="currentColor"/>' },
-  { id: 'box', label: 'Box', key: 'x', how: 'Drag from one corner to the other.', icon: '<path d="M4 6.5h16v11H4z"/>' },
-  { id: 'brush', label: 'Brush', key: 'b', how: 'Drag to paint freehand.',
-    icon: '<path d="M20 4 10.5 13.5M9 13c-3 0-3.5 2-3.5 4 0 1.5-1.5 2-1.5 2s7 1.5 7-3.5C11 14 10 13 9 13z"/>' },
   { id: 'shape', label: 'Shape', key: 'p', how: 'Draw any outline by hand and it fills in. Or click corner by corner, and click the first one again to close it.',
     icon: '<path d="M5 15c-3-5 2-11 6-9 3 1.5 4-2 7 1 4 4-1 6 0 9 1 4-10 5-13-1z"/>' },
+  { id: 'brush', label: 'Brush', key: 'b', how: 'Drag to paint freehand.',
+    icon: '<path d="M20 4 10.5 13.5M9 13c-3 0-3.5 2-3.5 4 0 1.5-1.5 2-1.5 2s7 1.5 7-3.5C11 14 10 13 9 13z"/>' },
   { id: 'line', label: 'Line', key: 'l', how: 'Drag from one end to the other.', icon: '<path d="M5 19 19 5"/>' },
+  { id: 'box', label: 'Box', key: 'x', how: 'Drag from one corner to the other.', icon: '<path d="M4 6.5h16v11H4z"/>' },
+  { id: 'disc', label: 'Disc', key: 'd', how: 'Press at the middle and drag outward. It works anywhere on the board.',
+    icon: '<circle cx="12" cy="12" r="8" fill="currentColor"/>' },
+  { id: 'ring', label: 'Ring', key: 'r', how: 'Press where the ring starts and drag to where it ends. Rings always share the centre of the board. For a hollow circle anywhere else, use Disc with Hollow.',
+    icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>' },
   { id: 'stamp', label: 'Stamp', key: 't', how: 'Press at the middle and drag to where the top should point.',
     icon: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.6l6.3-.8z"/>' },
   { id: 'wrap', label: 'Wrap', key: 'w', how: 'Press on the edge of a piece and drag outward to add a layer that follows its shape. Drag inward to change its skin.',
@@ -45,7 +45,7 @@ export class Toolbox {
   private stamp = document.getElementById('stamp') as HTMLSelectElement;
   private gap = document.getElementById('gap') as HTMLInputElement;
   /** What to go back to when a material is picked while placing sparks or moving things. */
-  private drawingTool: Tool = 'ring';
+  private drawingTool: Tool = 'shape';
   private kit: Kit | null = null;
   private pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
   private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });

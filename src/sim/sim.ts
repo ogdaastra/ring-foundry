@@ -16,7 +16,7 @@ export const TUNING = {
   cooling: 0.055,
 };
 
-export const MAX_PARTICLES = 120_000;
+export const MAX_PARTICLES = 160_000;
 
 /** One row of readings per simulation step. */
 export interface Reading {

@@ -34,7 +34,7 @@ describe('share links', () => {
     const busy = emptyDesign('Busy');
     for (let i = 0; i < busy.cells.length; i++) {
       const x = i % BOARD - 127.5, y = Math.floor(i / BOARD) - 127.5;
-      if (Math.hypot(x, y) < 92) busy.cells[i] = 1 + (Math.imul(i, 2654435761) >>> 13) % 7;
+      if (Math.max(Math.abs(x), Math.abs(y)) < 100) busy.cells[i] = 1 + (Math.imul(i, 2654435761) >>> 13) % 7;
     }
     expect(await readLink(hashOf(await linkTo(busy, PAGE)))).toEqual(busy);
   });

@@ -86,6 +86,18 @@ describe('tools', () => {
   });
 });
 
+describe('the whole board', () => {
+  it('takes marks right into the corners', () => {
+    const d = applyStroke(blank(), [[20, 20], [240, 240]], set({ tool: 'box' }));
+    expect(count(d, MAT.core)).toBe(200 * 200);
+    expect([at(d, 28, 28), at(d, 227, 227), at(d, 27, 100)]).toEqual([1, 1, 0]);
+    expect(fromFile(toFile({ name: 'x', seed: 1, ...d })).cells).toEqual(d.cells);
+    expect(applyStroke(d, [[30, 30]], set({ tool: 'spark' })).sparks).toEqual([[30, 30]]);
+    expect(count(applyStroke(blank(), [[C, C], [C + 141, C]], set({})), MAT.core)).toBeGreaterThan(39900);
+    expect(spreadSparks({ ...d, cells: d.cells.map((id) => (id ? MAT.charge : 0)) }, 8).sparks).toHaveLength(8);
+  });
+});
+
 describe('any shape', () => {
   const S = set({ tool: 'shape', smooth: false });
   /** A loop with a dent in it, as a hand might draw it. */

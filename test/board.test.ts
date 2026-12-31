@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD, BURN_SPEED, MAX_RADIUS, boardOf, buildParticles, packTag } from '../src/sim/board';
+import { BOARD, BURN_SPEED, boardOf, buildParticles, packTag } from '../src/sim/board';
 import { MAT } from '../src/sim/materials';
-import { inBounds, ringDesign } from '../src/design';
+import { emptyDesign, inBounds, ringDesign } from '../src/design';
 import { MAX_PARTICLES } from '../src/sim/sim';
 import { arrival, explain } from '../src/report';
 import { PRESETS } from '../src/presets';
@@ -24,7 +24,8 @@ describe('board', () => {
   });
 
   it('never needs more particles than the buffers hold', () => {
-    const full = ringDesign('full', 1, [['foam', MAX_RADIUS]]);
+    const full = emptyDesign('full');
+    full.cells.forEach((_, i) => { if (inBounds(i % BOARD, Math.floor(i / BOARD))) full.cells[i] = MAT.foam; });
     expect(buildParticles(boardOf(full), 'high', 1).count).toBeLessThanOrEqual(MAX_PARTICLES);
   });
 
