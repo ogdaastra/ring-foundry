@@ -1,4 +1,4 @@
-import { packMaterials } from './materials';
+import { MAT, MAT_FLOATS, MAT_SLOTS, packMaterials, usesHum, type MaterialName } from './materials';
 import {
   FLOATS_PER_PARTICLE, PARTICLES_PER_CELL, boardOf, buildParticles, scoreOf,
   type Design, type ParticleSet, type Quality,
@@ -23,6 +23,12 @@ export interface Reading {
   time: number; dt: number; chain: number; level: number;
   coreBurned: number; fuelBurned: number; squeeze: number; peakSqueeze: number;
   x: number; y: number; fastest: number; alive: number;
+  /** Shares from 0 to 1 of the wax that is runny, the clay that has set, the lodestone that has let go, and the bells still ringing. */
+  melted: number; set: number; released: number; ringing: number;
+  /** How full of light the lanterns are, from 0 to 1. */
+  glow: number;
+  /** Average loudness at the lanterns, and over the whole board. */
+  heard: number; hum: number;
 }
 
 export interface ShotResult {
@@ -31,23 +37,34 @@ export interface ShotResult {
   score: number;
   coreShare: number;
   fuelShare: number;
+  /** How full of light the lanterns were at the end, from 0 to 1, and the fullest they got. */
+  glow: number;
+  bestGlow: number;
   readings: Reading[];
 }
 
-export type ViewMode = 'material' | 'heat' | 'squeeze';
+export type ViewMode = 'material' | 'heat' | 'squeeze' | 'hum';
 
 type Usage = 'storage' | 'read-only-storage' | 'uniform';
 interface Pass { pipeline: GPUComputePipeline; group: GPUBindGroup }
 
-const LOG_ROW = 48;
+const LOG_FLOATS = W.LOG_VECS * 4;
+const LOG_ROW = LOG_FLOATS * 4;
+const HUM_CELL = 24;
 
 export class Simulator {
   readonly device: GPUDevice;
   readonly adapterName: string;
   private buf: Record<string, GPUBuffer> = {};
-  private passes!: Record<'scatter' | 'grid' | 'gather' | 'prepare' | 'red' | 'black' | 'tally' | 'control', Pass>;
+  private passes!: Record<'scatter' | 'grid' | 'gather' | 'prepare' | 'red' | 'black' | 'tally' | 'control'
+    | 'scatterHum' | 'gatherHum' | 'ripple' | 'settle', Pass>;
   private drawParticles!: { pipeline: GPURenderPipeline; group: GPUBindGroup };
   private drawHaze!: { pipeline: GPURenderPipeline; group: GPUBindGroup };
+  private drawHum!: { pipeline: GPURenderPipeline; group: GPUBindGroup };
+  /** Whether this design has a material from the hum set. Other designs skip all of that work. */
+  private humming = false;
+  /** Particles of each material, by id. */
+  private counts = new Array<number>(MAT_SLOTS).fill(0);
   private set: ParticleSet = { data: new Float32Array(0), count: 0, coreCount: 0, fuelCount: 0 };
   private quality: Quality = 'high';
   private holding = true;
@@ -78,20 +95,22 @@ export class Simulator {
     };
     const { STORAGE, UNIFORM, COPY_DST, COPY_SRC } = GPUBufferUsage;
     make('params', 48, UNIFORM | COPY_DST);
-    make('mats', 8 * 48, UNIFORM | COPY_DST);
+    make('mats', MAT_SLOTS * MAT_FLOATS * 4, UNIFORM | COPY_DST);
     make('particles', MAX_PARTICLES * FLOATS_PER_PARTICLE * 4, STORAGE | COPY_DST | COPY_SRC);
     make('nodes', W.N * W.N * 12, STORAGE | COPY_DST);
     make('globals', 32, STORAGE | COPY_DST | COPY_SRC);
     make('flow', W.N * W.N * 8, STORAGE | COPY_DST);
     make('coarse', W.M * W.M * 12, STORAGE | COPY_DST);
     make('phi', W.M * W.M * 4, STORAGE | COPY_DST);
-    make('tally', 64, STORAGE | COPY_DST);
+    make('tally', W.TALLIES * 4, STORAGE | COPY_DST);
     make('field', W.M * W.M * 16, STORAGE | COPY_DST);
     make('log', W.MAX_STEPS * LOG_ROW, STORAGE | COPY_DST | COPY_SRC);
+    make('stir', W.M * W.M * 16, STORAGE | COPY_DST);
+    make('hum', W.M * W.M * HUM_CELL, STORAGE | COPY_DST | COPY_SRC);
     make('view', 16, UNIFORM | COPY_DST);
     d.queue.writeBuffer(this.buf.mats, 0, packMaterials());
 
-    const names = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view'];
+    const names = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view', 'stir', 'hum'];
     const layout = (visibility: number, uses: Record<number, Usage>) => d.createBindGroupLayout({
       entries: Object.entries(uses).map(([b, type]) => ({ binding: +b, visibility, buffer: { type } })),
     });
@@ -111,7 +130,7 @@ export class Simulator {
     };
     const rw = 'storage' as const;
     const ro = 'read-only-storage' as const;
-    const [scatter, grid, gather, prepare, red, black, tally, control] = await Promise.all([
+    const [scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle] = await Promise.all([
       compute('scatter', W.scatterWGSL, { 2: ro, 3: rw, 4: ro }),
       compute('grid', W.gridWGSL, { 3: rw, 4: ro, 5: rw }),
       compute('gather', W.gatherWGSL, { 2: rw, 4: ro, 5: ro, 6: rw, 7: ro, 8: rw }),
@@ -120,8 +139,12 @@ export class Simulator {
       compute('sweep black', W.sweepBlackWGSL, { 4: ro, 7: rw, 9: ro }),
       compute('tally', W.tallyWGSL, { 4: ro, 7: ro, 8: rw, 9: ro }),
       compute('control', W.controlWGSL, { 4: rw, 8: rw, 10: rw }),
+      compute('scatter with hum', W.scatterHumWGSL, { 2: ro, 3: rw, 4: ro }),
+      compute('gather with hum', W.gatherHumWGSL, { 2: rw, 4: ro, 5: ro, 6: rw, 7: ro, 8: rw, 12: rw, 13: ro }),
+      compute('ripple', W.rippleWGSL, { 4: ro, 12: rw, 13: rw }),
+      compute('settle', W.settleWGSL, { 4: ro, 8: rw, 13: rw }),
     ]);
-    this.passes = { scatter, grid, gather, prepare, red, black, tally, control };
+    this.passes = { scatter, grid, gather, prepare, red, black, tally, control, scatterHum, gatherHum, ripple, settle };
 
     const draw = async (label: string, code: string, uses: Record<number, Usage>, topology: GPUPrimitiveTopology) => {
       const all: Record<number, Usage> = { 0: 'uniform', 1: 'uniform', 11: 'uniform', ...uses };
@@ -147,8 +170,10 @@ export class Simulator {
     };
     this.drawParticles = await draw('particles', W.drawParticlesWGSL, { 2: ro }, 'triangle-strip');
     this.drawHaze = await draw('haze', W.drawHazeWGSL, { 7: ro }, 'triangle-list');
+    this.drawHum = await draw('hum', W.drawHumWGSL, { 13: ro }, 'triangle-list');
   }
 
+  get hasHum() { return this.humming; }
   get particleCount() { return this.set.count; }
 
   /** Puts a design on the board, at rest. */
@@ -157,9 +182,12 @@ export class Simulator {
     this.quality = quality;
     this.set = buildParticles(boardOf(design), quality, design.seed);
     if (this.set.count > MAX_PARTICLES) throw new Error(`Design needs ${this.set.count} particles, over the limit.`);
+    this.humming = usesHum(design.cells);
+    this.counts.fill(0);
+    for (const id of design.cells) this.counts[id] += PARTICLES_PER_CELL[quality];
     const q = this.device.queue;
     const zero = (name: string) => q.writeBuffer(this.buf[name], 0, new Uint8Array(this.buf[name].size));
-    zero('nodes'); zero('flow'); zero('coarse'); zero('tally'); zero('field');
+    zero('nodes'); zero('flow'); zero('coarse'); zero('tally'); zero('field'); zero('stir'); zero('hum');
     q.writeBuffer(this.buf.particles, 0, this.set.data);
     q.writeBuffer(this.buf.phi, 0, new Float32Array(W.M * W.M).fill(0.002));
     this.reset(true);
@@ -204,18 +232,24 @@ export class Simulator {
     };
     const P = this.passes;
     const groups = Math.ceil(this.set.count / 64);
+    // Nothing hums or changes state while the design waits at rest.
+    const live = this.humming && !this.holding;
     for (let i = 0; i < count; i++) {
       if (!this.holding) {
-        run(P.scatter, groups);
+        run(live ? P.scatterHum : P.scatter, groups);
         run(P.grid, W.N / 8, W.N / 8);
       }
-      run(P.gather, groups);
+      run(live ? P.gatherHum : P.gather, groups);
       run(P.prepare, W.M / 8, W.M / 8);
       for (let s = 0; s < W.SWEEPS; s++) {
         run(P.red, W.M / 16, W.M / 8);
         run(P.black, W.M / 16, W.M / 8);
       }
       run(P.tally, W.M / 8, W.M / 8);
+      if (live) {
+        run(P.ripple, W.M / 8, W.M / 8);
+        run(P.settle, W.M / 8, W.M / 8);
+      }
       run(P.control, 1);
     }
     pass.end();
@@ -244,9 +278,13 @@ export class Simulator {
     if (steps > from) {
       const raw = new Float32Array(await this.readBuffer(this.buf.log, (steps - from) * LOG_ROW, from * LOG_ROW));
       if (gen !== this.generation) return null;
-      for (let o = 0; o < raw.length; o += 12) {
+      for (let o = 0; o < raw.length; o += LOG_FLOATS) {
         const [time, dt, chain, level, coreBurned, fuelBurned, squeeze, peakSqueeze, x, y, fastest, alive] = raw.subarray(o, o + 12);
-        rows.push({ time, dt, chain, level, coreBurned, fuelBurned, squeeze, peakSqueeze, x, y, fastest, alive });
+        const [melted, set, ringing, glow, released, heard, hum] = raw.subarray(o + 12, o + LOG_FLOATS);
+        const share = (total: number, name: MaterialName) => total / Math.max(this.counts[MAT[name]], 1);
+        rows.push({ time, dt, chain, level, coreBurned, fuelBurned, squeeze, peakSqueeze, x, y, fastest, alive,
+          melted: share(melted, 'wax'), set: share(set, 'clay'), released: share(released, 'lode'), ringing: share(ringing, 'bell'),
+          glow: share(glow, 'lantern'), heard: share(heard, 'lantern'), hum });
       }
     }
     return { steps, done: words[6] === 1, rows };
@@ -261,6 +299,8 @@ export class Simulator {
       score: last ? scoreOf(last.coreBurned, last.fuelBurned, perCell) : 0,
       coreShare: last && this.set.coreCount ? last.coreBurned / this.set.coreCount : 0,
       fuelShare: last && this.set.fuelCount ? last.fuelBurned / this.set.fuelCount : 0,
+      glow: last?.glow ?? 0,
+      bestGlow: readings.reduce((most, r) => Math.max(most, r.glow), 0),
       readings,
     };
   }
@@ -292,7 +332,7 @@ export class Simulator {
 
   /** Set `particles` to false to draw the chain haze alone, as a backdrop for the drawing board. */
   draw(target: GPUTextureView, mode: ViewMode, zoom: number, haze: number, light = 1, particles = true) {
-    const modes: Record<ViewMode, number> = { material: 0, heat: 1, squeeze: 2 };
+    const modes: Record<ViewMode, number> = { material: 0, heat: 1, squeeze: 2, hum: 3 };
     this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze]));
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
@@ -306,11 +346,16 @@ export class Simulator {
       pass.setBindGroup(0, this.drawHaze.group);
       pass.draw(3);
     }
+    const drawHum = this.humming && !this.holding;
+    const layer = (p: { pipeline: GPURenderPipeline; group: GPUBindGroup }, vertices: number, instances = 1) => {
+      pass.setPipeline(p.pipeline);
+      pass.setBindGroup(0, p.group);
+      pass.draw(vertices, instances);
+    };
     if (particles && this.set.count) {
-      pass.setPipeline(this.drawParticles.pipeline);
-      pass.setBindGroup(0, this.drawParticles.group);
-      pass.draw(4, this.set.count);
+      layer(this.drawParticles, 4, this.set.count);
     }
+    if (particles && drawHum) layer(this.drawHum, 3);
     pass.end();
     this.device.queue.submit([encoder.finish()]);
   }

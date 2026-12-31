@@ -1,8 +1,9 @@
 import type { Arrival } from '../report';
+import { MAT, type MaterialName } from '../sim/materials';
 import type { Reading } from '../sim/sim';
 
 /** The quantities the console follows through a shot, one number per step. */
-export type Channel = 'chain' | 'squeeze' | 'reaction' | 'score' | 'drift' | 'speed';
+export type Channel = 'chain' | 'squeeze' | 'reaction' | 'score' | 'drift' | 'speed' | 'heard' | 'glow';
 export type Trace = Record<Channel | 'time', number[]>;
 export type Point = Record<Channel | 'time', number>;
 
@@ -25,10 +26,17 @@ export const CHANNELS: Record<Channel, ChannelInfo> = {
   score: { label: 'Score', means: 'Energy let go so far', min: 0, max: 100, places: 1 },
   drift: { label: 'Drift', means: 'How far the middle of the core has slid, in cells', min: 0, max: 6, places: 1 },
   speed: { label: 'Fastest', means: 'Speed of the fastest particle, in cells per unit of time', min: 0, max: 40, places: 1 },
+  heard: { label: 'Heard', means: 'How loud the hum is at the lanterns', min: 0, max: 3, places: 2 },
+  glow: { label: 'Glow', means: 'How full of light the lanterns are. 1 is full', min: 0, max: 1, places: 2 },
 };
 export const CHANNEL_NAMES = Object.keys(CHANNELS) as Channel[];
 
-export const emptyTrace = (): Trace => ({ time: [], chain: [], squeeze: [], reaction: [], score: [], drift: [], speed: [] });
+/** What to show for a design. The last two only mean something with lanterns on the board. */
+export const channelsFor = (cells: Uint8Array): Channel[] => (cells.includes(MAT.lantern) ? CHANNEL_NAMES : CHANNEL_NAMES.slice(0, 6));
+/** The six dials. Lanterns take the place of the two that matter least. */
+export const dialsFor = (cells: Uint8Array): Channel[] => (cells.includes(MAT.lantern) ? ['chain', 'squeeze', 'reaction', 'score', 'heard', 'glow'] : CHANNEL_NAMES.slice(0, 6));
+
+export const emptyTrace = (): Trace => ({ time: [], chain: [], squeeze: [], reaction: [], score: [], drift: [], speed: [], heard: [], glow: [] });
 
 /** The reaction level is a natural logarithm that starts here. */
 const FLOOR = -26;
@@ -36,7 +44,7 @@ const FLOOR = -26;
 export function pointOf(r: Reading, start: Reading, score: (r: Reading) => number): Point {
   return {
     time: r.time, chain: r.chain, squeeze: r.squeeze, reaction: Math.max(0, (r.level - FLOOR) / Math.LN10),
-    score: score(r), drift: Math.hypot(r.x - start.x, r.y - start.y), speed: r.fastest,
+    score: score(r), drift: Math.hypot(r.x - start.x, r.y - start.y), speed: r.fastest, heard: r.heard, glow: r.glow,
   };
 }
 
@@ -67,10 +75,10 @@ export function thin(trace: Trace, most = 300): Trace {
   return Object.fromEntries(Object.entries(trace).map(([k, v]) => [k, picks.map((i) => Math.round(v[i] * 1000) / 1000)])) as Trace;
 }
 
-export type EventName = 'lit' | 'through' | 'squeezed' | 'growing' | 'reacting' | 'fuel' | 'drifting' | 'dying' | 'apart';
+export type EventName = 'lit' | 'through' | 'squeezed' | 'growing' | 'reacting' | 'fuel' | 'drifting' | 'dying' | 'apart' | 'ringing' | 'glowing' | 'runny' | 'set' | 'loose';
 
 /** Levels at which the event lamps come on. */
-export const LEVELS = { squeezed: 1.2, reacting: 0.002, fuel: 0.01, drifting: 1, apart: 0.5 };
+export const LEVELS = { squeezed: 1.2, reacting: 0.002, fuel: 0.01, drifting: 1, apart: 0.5, ringing: 0.05, most: 0.5 };
 
 export interface Amounts { core: number; fuel: number }
 
@@ -86,6 +94,11 @@ export function lampsAt(r: Reading, p: Point, before: { grew: boolean }, amounts
     drifting: amounts.core > 0 && p.drift >= LEVELS.drifting,
     dying: before.grew && p.chain < 1,
     apart: amounts.core > 0 && p.squeeze < LEVELS.apart,
+    ringing: r.ringing >= LEVELS.ringing,
+    glowing: r.glow >= LEVELS.most,
+    runny: r.melted >= LEVELS.most,
+    set: r.set >= LEVELS.most,
+    loose: r.released >= LEVELS.most,
   };
 }
 
@@ -102,7 +115,7 @@ export function timeline(readings: Reading[], score: (r: Reading) => number, amo
   return [...seen].map(([name, time]) => ({ name, time })).sort((a, b) => a.time - b.time);
 }
 
-export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'green' | 'amber' | 'red' }> = {
+export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'green' | 'amber' | 'red'; only?: MaterialName }> = {
   lit: { lamp: 'Charge burning', says: 'The sparks lit the charge', colour: 'amber' },
   through: { lamp: 'Burned through', says: 'The burn had reached the inside of the charge all round', colour: 'amber' },
   squeezed: { lamp: 'Core squeezed', says: 'The core was packed a fifth tighter than at rest', colour: 'green' },
@@ -112,4 +125,9 @@ export const EVENTS: Record<EventName, { lamp: string; says: string; colour: 'gr
   drifting: { lamp: 'Core drifting', says: 'The core had slid one cell off centre', colour: 'red' },
   dying: { lamp: 'Chain dying', says: 'The chain fell back below 1', colour: 'red' },
   apart: { lamp: 'Core apart', says: 'The core had spread to twice its size at rest', colour: 'red' },
+  ringing: { lamp: 'Bells ringing', says: 'The bells began to ring', colour: 'green', only: 'bell' },
+  glowing: { lamp: 'Lanterns lit', says: 'The lanterns were half full of light', colour: 'green', only: 'lantern' },
+  runny: { lamp: 'Wax runny', says: 'Half the wax had gone runny', colour: 'amber', only: 'wax' },
+  set: { lamp: 'Clay set', says: 'Half the clay had set hard', colour: 'amber', only: 'clay' },
+  loose: { lamp: 'Stones loose', says: 'Half the lodestone had let go', colour: 'amber', only: 'lode' },
 };

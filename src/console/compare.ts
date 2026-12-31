@@ -2,11 +2,12 @@ import { fromFile } from '../design';
 import { VIEW_START, thumbnail } from '../draw/paint';
 import type { Game } from '../game';
 import { VIEW_CELLS, type Design } from '../sim/board';
+import { MAT } from '../sim/materials';
 import { Chart, INK, OTHER_INK } from './chart';
 import { $, asWindow, button, make } from './dom';
 import type { LogShot, ShotLog } from './log';
 import { reportSheet } from './sheet';
-import { CHANNEL_NAMES, highest } from './trace';
+import { channelsFor, highest } from './trace';
 
 const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -120,6 +121,7 @@ export class LogWindow {
       ['Highest squeeze', highest(a.trace.squeeze), highest(b.trace.squeeze), 2, true],
       ['Core used, %', a.coreShare * 100, b.coreShare * 100, 1, true],
       ['Fuel burned, %', a.fuelShare * 100, b.fuelShare * 100, 1, true],
+      ['Brightest glow, %', highest(a.trace.glow) * 100, highest(b.trace.glow) * 100, 0, true],
       ['Burn uneven by', a.gap ?? NaN, b.gap ?? NaN, 1, false],
       ['Furthest drift', highest(a.trace.drift), highest(b.trace.drift), 1, false],
       ['Shot length', a.time, b.time, 1],
@@ -134,7 +136,7 @@ export class LogWindow {
       })));
     const chart = make('div', { className: 'compare-chart' });
     place.replaceChildren(make('div', { className: 'sides' }, side(a, da, OTHER_INK), middle, side(b, db, INK)), make('div', { className: 'compare-numbers' }, table, chart));
-    new Chart(chart, { channels: CHANNEL_NAMES, label: `Readings of shots ${a.number} and ${b.number} on one time scale. The table has the main values.` })
+    new Chart(chart, { channels: channelsFor(da.cells.includes(MAT.lantern) ? da.cells : db.cells), label: `Readings of shots ${a.number} and ${b.number} on one time scale. The table has the main values.` })
       .show([{ trace: b.trace, colour: INK, name: `Shot ${b.number}` }, { trace: a.trace, colour: OTHER_INK, name: `Shot ${a.number}` }]);
   }
 }

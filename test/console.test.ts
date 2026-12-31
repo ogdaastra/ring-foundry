@@ -7,7 +7,7 @@ import { boardOf } from '../src/sim/board';
 import type { Reading } from '../src/sim/sim';
 
 const reading = (over: Partial<Reading>): Reading => ({
-  time: 0, dt: 0.25, chain: 0.9, level: -26, coreBurned: 0, fuelBurned: 0, squeeze: 1, peakSqueeze: 1, x: 128, y: 128, fastest: 0, alive: 100, ...over,
+  time: 0, dt: 0.25, chain: 0.9, level: -26, coreBurned: 0, fuelBurned: 0, squeeze: 1, peakSqueeze: 1, x: 128, y: 128, fastest: 0, alive: 100, melted: 0, set: 0, released: 0, ringing: 0, glow: 0, heard: 0, hum: 0, ...over,
 } as Reading);
 const none = () => 0;
 
@@ -40,7 +40,7 @@ describe('traces', () => {
   });
   it('keeps both ends and every peak when it thins', () => {
     const t = emptyTrace();
-    for (let i = 0; i < 5000; i++) push(t, { time: i, chain: i === 1237 ? 9 : 1, squeeze: i === 3001 ? 7 : 1, reaction: 0, score: 0, drift: 0, speed: 0 });
+    for (let i = 0; i < 5000; i++) push(t, { time: i, chain: i === 1237 ? 9 : 1, squeeze: i === 3001 ? 7 : 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0 });
     const small = thin(t, 200);
     expect(small.time.length).toBeLessThan(210);
     expect([small.time[0], small.time.at(-1)]).toEqual([0, 4999]);

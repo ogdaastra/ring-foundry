@@ -14,7 +14,7 @@ import { makeKnob } from './knob';
 import { Lamp } from './lamp';
 import { ShotLog, type LogShot } from './log';
 import { letter } from './sheet';
-import { CHANNELS, CHANNEL_NAMES, EVENTS, emptyTrace, indexAt, lampsAt, pointOf, push, thin, timeline, type Channel, type EventName, type Point, type Trace } from './trace';
+import { CHANNELS, CHANNEL_NAMES, EVENTS, channelsFor, dialsFor, emptyTrace, indexAt, lampsAt, pointOf, push, thin, timeline, type Channel, type EventName, type Point, type Trace } from './trace';
 
 export interface ConsoleHooks {
   score: (r: Reading) => number;
@@ -43,9 +43,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
 
   // During and after a shot.
   const dials = Object.fromEntries(CHANNEL_NAMES.map((c) => [c, new Gauge({ ...CHANNELS[c], title: CHANNELS[c].means, zone: ZONES[c], id: `dial-${c}` })])) as Record<Channel, Gauge>;
-  $('dials').replaceChildren(...CHANNEL_NAMES.map((c) => dials[c].el));
   const lamps = Object.fromEntries(Object.entries(EVENTS).map(([name, e]) => [name, new Lamp(e.lamp, e.colour)])) as Record<EventName, Lamp>;
-  $('annunciator').replaceChildren(...Object.values(lamps).map((l) => l.el));
   const key = make('p', { className: 'chart-key' });
   const chart = new Chart($('recorder'), { channels: ['chain', 'squeeze', 'reaction', 'score'], label: 'Chart of the shot. The full report has the same numbers in a table.', hover: (t) => seek(t) });
   $('recorder').append(key);
@@ -70,7 +68,15 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
 
   const count = (design: Design, id: number) => design.cells.reduce((n, c) => n + +(c === id), 0);
 
+  /** Puts up the dials, lamps and lanes that mean something for this design. */
+  function lay({ cells }: Design) {
+    $('dials').replaceChildren(...dialsFor(cells).map((c) => dials[c].el));
+    $('annunciator').replaceChildren(...Object.entries(EVENTS).filter(([, e]) => !e.only || cells.includes(MAT[e.only])).map(([name]) => lamps[name as EventName].el));
+    chart.lanes(['chain', 'squeeze', 'reaction', 'score', ...channelsFor(cells).slice(6)]);
+  }
+
   function look(design: Design) {
+    lay(design);
     const board = boardOf(design);
     push0 = arrival(board);
     scope.show(push0);
@@ -96,7 +102,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   function roll() {
     cancelAnimationFrame(paper);
     const flat = emptyTrace();
-    for (const time of [-60, 0]) push(flat, { time, chain: rest, squeeze: 1, reaction: 0, score: 0, drift: 0, speed: 0 });
+    for (const time of [-60, 0]) push(flat, { time, chain: rest, squeeze: 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0 });
     const start = performance.now();
     const step = (now: number) => {
       chart.run([{ trace: flat, colour: INK, name: 'This shot' }], Math.min(-0.5, -14 + (now - start) / 400));

@@ -5,7 +5,7 @@ import { MAT, MATERIALS, MATERIAL_NAMES } from '../sim/materials';
 import { Chart, INK } from './chart';
 import { make } from './dom';
 import type { LogShot } from './log';
-import { CHANNELS, CHANNEL_NAMES, EVENTS, highest } from './trace';
+import { CHANNELS, EVENTS, channelsFor, highest } from './trace';
 
 const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const letter = (i: number) => String.fromCharCode(97 + i);
@@ -30,6 +30,7 @@ const head = (...cells: string[]) => make('thead', {}, make('tr', {}, ...cells.m
 export function reportSheet(shot: LogShot): HTMLElement {
   const design = fromFile(shot.file);
   const { trace } = shot;
+  const channels = channelsFor(design.cells);
 
   const facts = make('table', { className: 'facts' }, make('tbody', {},
     row('Design', shot.name), row('Fired', when.format(shot.fired)), row('Detail', shot.detail), row('Scatter', String(design.seed))));
@@ -40,7 +41,7 @@ export function reportSheet(shot: LogShot): HTMLElement {
   const contents = make('table', {}, head('Material', 'Cells', 'Share'), make('tbody', {},
     ...counts.map(([label, n]) => row(label, n.toLocaleString('en'), percent(n / all))), row('Sparks', String(design.sparks.length), '')));
 
-  const readings = make('table', {}, head('Reading', 'Start', 'Highest', 'At time', 'End'), make('tbody', {}, ...CHANNEL_NAMES.map((c) => {
+  const readings = make('table', {}, head('Reading', 'Start', 'Highest', 'At time', 'End'), make('tbody', {}, ...channels.map((c) => {
     const { label, places } = CHANNELS[c];
     const values = trace[c];
     const top = highest(values);
@@ -67,7 +68,7 @@ export function reportSheet(shot: LogShot): HTMLElement {
     make('p', { className: 'small-print', textContent: 'Every material and number here is invented. None of them describes a real material or device.' }));
   const box = make('div', { className: 'sheet-chart' });
   sheet.querySelectorAll('section')[2].append(box);
-  new Chart(box, { channels: [...CHANNEL_NAMES], label: 'Every reading through the shot, with letters for the events above. The table below has the highest values.' })
+  new Chart(box, { channels, label: 'Every reading through the shot, with letters for the events above. The table below has the highest values.' })
     .show([{ trace, colour: INK, name: 'This shot' }], shot.events.map((e, i) => ({ time: e.time, key: letter(i) })));
   return sheet;
 }

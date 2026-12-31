@@ -36,6 +36,9 @@ export class Chart {
     this.canvas.addEventListener('pointerleave', () => this.point(null));
   }
 
+  /** Changes which channels have a lane. */
+  lanes(channels: Channel[]) { this.o.channels = channels; }
+
   show(series: Series[], marks: { time: number; key: string }[] = []) {
     this.series = series;
     this.marks = marks;
@@ -113,7 +116,7 @@ export class Chart {
     o.channels.forEach((c, i) => {
       const info = CHANNELS[c];
       const top0 = i * lane;
-      const most = Math.max(...series.map((s) => highest(s.trace[c])), 0);
+      const most = Math.max(...series.map((s) => highest(s.trace[c] ?? [])), 0);
       let top = info.max;
       while (most > top) top *= 2;
       // A quiet channel gets a finer scale, so small readings still show.
@@ -132,7 +135,7 @@ export class Chart {
       for (const s of [...series].reverse()) {
         const { time } = s.trace;
         const values = s.trace[c];
-        if (time.length < 2) continue;
+        if (time.length < 2 || !values) continue;
         const start = Math.max(0, indexAt(s.trace, from) - 1);
         g.strokeStyle = s.colour;
         g.lineWidth = 1.7;
@@ -151,7 +154,7 @@ export class Chart {
       const read = this.pointer ?? this.live;
       if (read !== null && lane >= 30) {
         series.forEach((s, n) => {
-          if (!s.trace.time.length || (this.live !== null && n)) return;
+          if (!s.trace[c]?.length || (this.live !== null && n)) return;
           const v = s.trace[c][indexAt(s.trace, read)];
           const y = top0 + 30 + n * 13;
           if (y > top0 + lane) return;
