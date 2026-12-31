@@ -68,6 +68,19 @@ export const PRESETS: Preset[] = [
     design: painted('Four walls', [[0, 0]], ['glass', box(-34, -14, 5, 28)], ['iron', box(29, -14, 5, 28)], ['brick', box(-14, -34, 28, 5)], ['rubber', box(-14, 29, 28, 5)], ['charge', disc(0, 0, 13)]) },
   { id: 'observer', note: 'The witness only carries current once a chain has passed it. When the core goes, the light comes on.',
     design: { ...ringDesign('Witness', 16, [['core', 12], ['shell', 6], ['charge', 32]]) } },
+  { id: 'daybreak', note: 'No charge, no squeeze. Two filaments light up a dawn core from both sides, and it wakes.',
+    design: painted('Daybreak', [], ['jar', box(-62, -12, 16, 24)], ['stake', box(46, -12, 16, 24)], ['copper', box(-46, -34, 6, 68)], ['copper', box(40, -34, 6, 68)],
+      ['filament', box(-40, -34, 80, 6)], ['filament', box(-40, 28, 80, 6)], ['dawn', disc(0, 0, 21)]) },
+  { id: 'thunderhead', note: 'The core is part of the circuit. It wakes as the current comes through.',
+    design: painted('Thunderhead', [], ['jar', box(-66, -14, 22, 28)], ['stake', box(44, -14, 22, 28)], ['copper', box(-44, -7, 88, 14)], ['mirror', disc(0, 0, 24)], ['storm', disc(0, 0, 19)], ['copper', box(-44, -7, 27, 14)], ['copper', box(17, -7, 27, 14)]) },
+  preset('loft', 'Choir loft', 'Too much core to leave awake, but this one sleeps until the bells ring.', 16,
+    ['choir', 14], ['shell', 6], ['bell', 3], ['charge', 34]),
+  preset('evensong', 'Evensong', 'No core at all. The hum meets in the middle, warms the hymn fuel and lights it.', 16,
+    ['hymn', 8], ['foam', 10], ['bell', 4], ['charge', 24]),
+  { id: 'banked', note: 'A flash of tinder sets the smoulder fuel going, and its slow heat works into the ember core.',
+    design: painted('Banked fire', [], ...wire(-26), ['tinder', box(-24, -29, 48, 6)], ['smoulder', box(-24, -23, 48, 44)], ['ember', box(-16, -15, 32, 32)]) },
+  { id: 'spring', note: 'One small bang bursts the puffballs. The spores sink into the bloom core and wake it, slowly.',
+    design: painted('Late spring', [[0, -34], [0, 34]], ['puffball', disc(0, 0, 30)], ['bloom', disc(0, 0, 22)], ['puffball', disc(0, 0, 5)], ['charge', disc(0, -34, 5)], ['charge', disc(0, 34, 5)]) },
 ];
 
 // The witness starter is the first one with a lamp wired up outside it.

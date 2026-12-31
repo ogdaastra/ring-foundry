@@ -65,7 +65,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: { run: [gpu, hum, deep] }
+      matrix: { run: [gpu, hum, deep, wake dawn choir hymn repeats thunder, wake storm frost crystal gleam fog, wake bloom ember smoulder] }
     steps: &shots
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

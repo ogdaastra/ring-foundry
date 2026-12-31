@@ -55,6 +55,8 @@ export const PRICES: Record<MaterialName, number> = {
   glass: 3, iron: 4, rubber: 3, brick: 2, ice: 1, water: 1, salt: 1, moss: 2, puffball: 3, yeast: 2,
   coal: 2, tar: 2, tinder: 1, vinegar: 2, chalk: 1,
   copper: 6, jar: 9, filament: 7, stake: 3, coil: 9, magnet: 8, fuse: 4, suncloth: 10, witness: 11,
+  ember: 9, frost: 14, dawn: 11, storm: 12, choir: 12, crystal: 18, bloom: 10,
+  fog: 8, gleam: 9, thunder: 10, hymn: 10, smoulder: 3,
 };
 export const SPARK_PRICE = 40;
 

@@ -26,6 +26,11 @@ export function checkDrawing({ cells, sparks }: Drawing): string[] {
   const deep = usesDeep({ cells });
   if (has('jar') && !has('stake')) out.push('There is no stake, so the current has nowhere to go.');
   if (has('coil', 'filament', 'fuse') && !has('jar', 'suncloth')) out.push('Nothing pours out current. Add a jar.');
+  if (has('storm', 'thunder') && !has('jar', 'suncloth')) out.push('Storm core and thunder fuel need current. Add a jar.');
+  if (has('dawn', 'gleam') && !has('filament', 'coal', 'tar', 'tinder', 'lantern')) out.push('It is dark, so dawn core and gleam fuel will sleep. Add a light, such as a filament.');
+  if (has('choir', 'hymn') && !has('bell')) out.push('It is silent, so choir core and hymn fuel will sleep. Add a bell.');
+  if (has('bloom') && !has('puffball', 'moss')) out.push('Nothing gives off spores to wake the bloom core. Add a puffball.');
+  if (has('fog') && !has('water', 'ice', 'chalk')) out.push('The air is dry, so fog fuel will not light. Add water or ice.');
   // Bells and lanterns are worth firing on their own.
   if (!deep && !cells.includes(MAT.core) && !lantern && !cells.includes(MAT.bell)) out.push('There is no core, so nothing can react.');
   if (lantern && !cells.includes(MAT.bell)) out.push('There is no bell, so the lantern will stay dark.');

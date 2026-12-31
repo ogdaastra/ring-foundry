@@ -21,8 +21,8 @@ export const M = 128;
 export const MAX_STEPS = 6000;
 export const SWEEPS = 6;
 /** Totals gathered each step, and vec4f per logged step. */
-export const TALLIES = 56;
-export const LOG_VECS = 13;
+export const TALLIES = 68;
+export const LOG_VECS = 16;
 /** Angle the bells' beat turns through per unit of time. */
 export const BEAT = 2;
 
@@ -58,7 +58,7 @@ struct Params {
   cooling: f32,
   deep: f32,
 }
-struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
+struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f, h: vec4f, i: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
 // One coarse cell of the hum: height, speed and smoothed loudness. Then how warm the material there is.
 struct Hum { u: f32, v: f32, loud: f32, warm: f32 }
@@ -66,7 +66,9 @@ struct Globals {
   time: f32, dt: f32, level: f32, chain: f32,
   made: f32, stopAt: f32, done: u32, step: u32,
   // Balance point of all the lodestone still holding on, and how much of it there is.
-  middle: vec2f, holding: f32, pad: f32,
+  middle: vec2f, holding: f32,
+  // How much fuel had burned a step ago.
+  lastFuel: f32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -82,6 +84,8 @@ fn weights(fx: vec2f) -> array<vec2f, 3> {
 }
 // Which layer of the grid a piece moves on.
 fn layerOf(tag: u32) -> i32 { return i32((tag >> 9u) & 3u); }
+// How awake a core or fuel is. The older two, and everything else, always are.
+fn awake(tag: u32) -> f32 { return f32(tag >> 16u) / 65535.0; }
 // Material constants, by the names used in materials.ts.
 fn density(id: u32) -> f32 { return mats[id].a.x; }
 fn squeeze(id: u32, volume: f32) -> f32 {
@@ -269,7 +273,10 @@ ${hum ? `
         } else if (kind == 3u) {
           let struck = max(-change, 0.0) / before * d.z;
           p.burned = (1.0 - (1.0 - was) * exp(-struck)) * exp(-dt * mix(0.05, 1.0, want));
-        } else {
+${deep ? `        } else if (kind == 5u) {
+          let up = mix(awake(p.tag), want, 1.0 - exp(-dt * d.z));
+          p.tag = (p.tag & 0xffffu) | (u32(round(up * 65535.0)) << 16u);
+` : ''}        } else {
           let hot = smoothstep(LANTERN_HOT, 2.0 * LANTERN_HOT, p.heat);
           p.burned = min(was + dt * d.z * want, 1.0) * exp(-dt * hot);
         }
@@ -289,7 +296,14 @@ ${hum ? `
         let hot = p.heat * p.heat;
         let rate = 1.1 / p.volume * hot / (hot + 1600.0) * smoothstep(3.0, 9.0, p.heat);
         p.burned = 1.0 - (1.0 - was) * exp(-min(rate * dt, 4.0));
-      }
+${deep ? `      } else if (mats[id].h.x == 1.0) {
+        let rate = exp(min(G.level, 12.0)) * sampleChain(p.pv.xy) * mix(mats[id].h.y, 1.0, awake(p.tag));
+        p.burned = 1.0 - (1.0 - was) * exp(-min(rate * dt, 4.0));
+      } else if (mats[id].h.x == 2.0) {
+        let warm = p.heat / mix(mats[id].h.y, mats[id].h.z, awake(p.tag));
+        let rate = mats[id].i.x * pow(p.volume, -mats[id].i.y) * warm * warm / (warm * warm + 1600.0) * smoothstep(3.0, 9.0, warm);
+        p.burned = 1.0 - (1.0 - was) * exp(-min(rate * dt, 4.0));
+` : ''}      }
       p.heat = clamp(p.heat + (p.burned - was) * mats[id].b.x, 0.0, 3000.0);
       // Spent charge cools quickly, so its push only adds up if it arrives together.
 ${deep ? `      // With the deep rules, spent charge only cools once it has room to spread. While it is shut in it goes on making hot gas.
@@ -314,15 +328,19 @@ ${deep ? `      // With the deep rules, spent charge only cools once it has room
     }
   }
 
-  if (id == 1u) { atomicAdd(&tally[1], u32(round(p.burned * 4096.0))); }
-  if (id == 5u) { atomicAdd(&tally[2], u32(round(p.burned * 4096.0))); }
+  ${deep ? `let chains = id == 1u || mats[id].h.x == 1.0;
+  if (chains) { atomicAdd(&tally[1], u32(round(p.burned * mats[id].h.w * 4096.0))); }
+  if (id == 5u || mats[id].h.x == 2.0) { atomicAdd(&tally[2], u32(round(p.burned * mats[id].h.w * 4096.0))); }`
+  : `let chains = id == 1u;
+  if (chains) { atomicAdd(&tally[1], u32(round(p.burned * 4096.0))); }
+  if (id == 5u) { atomicAdd(&tally[2], u32(round(p.burned * 4096.0))); }`}
   ${hum ? 'if (id >= 8u && id < 16u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
   if ((p.tag & DEAD) != 0u) { return; }
 
   let sound = sqrt(mats[id].a.y * pow(min(p.volume, 1.0), -mats[id].a.z) / density(id)
     + mats[id].a.w * (mats[id].a.w + 1.0) * p.heat);
   atomicMax(&tally[0], u32((length(p.pv.zw) + sound) * 1024.0));
-  if (id == 1u) {
+  if (chains) {
     atomicAdd(&tally[3], u32(round(256.0 / p.volume)));
     atomicMax(&tally[4], u32(1024.0 / p.volume));
     atomicAdd(&tally[5], u32(round(p.pv.x * 16.0)));
@@ -332,7 +350,7 @@ ${deep ? `      // With the deep rules, spent charge only cools once it has room
 
   // Lay down what this particle does to the chain reaction, per coarse cell.
   let mass = density(id) / P.perCell * 0.25;
-  let part = vec3f(mats[id].b.y * (1.0 - p.burned), mats[id].b.z${hum ? ' * mix(1.0, mats[id].d.w, p.burned)' : ''}, mats[id].b.w) * mass;
+  let part = vec3f(mats[id].b.y * (1.0 - p.burned) * mix(mats[id].h.y, 1.0, awake(p.tag)), mats[id].b.z${hum ? ' * mix(1.0, mats[id].d.w, p.burned)' : ''}, mats[id].b.w) * mass;
   ${hum ? `// The same for the hum: slowing, soaking up and singing.
   let live = vec3f(mix(mats[id].f.x, mats[id].f.w, p.burned * p.burned), mats[id].f.y, mats[id].f.z * p.burned) * (0.25 / P.perCell);
   let carry = mats[id].g.w * mass * vec2f(min(p.heat, 100.0 / max(mats[id].g.w, 0.001)), 1.0);
@@ -614,13 +632,21 @@ fn main() {
     let cracked = take(48u) / 4096.0;
     log[row + 11u] = vec4f(cracked / max(take(49u), 1.0), take(50u) / 1024.0, take(51u) / 1024.0, take(52u) / 1024.0 / f32(M * M));
     log[row + 12u] = vec4f(take(53u), take(54u), 0.0, 0.0) / 1024.0 / f32(M * M);
+    for (var i = 0u; i < 3u; i++) {
+      let t = 56u + i * 4u;
+      log[row + 13u + i] = vec4f(take(t), take(t + 1u), take(t + 2u), take(t + 3u)) / 4096.0;
+    }
   }
   G.step += 1u;
 
   // Stop a little after a real burst, or when time runs out on a dud.
   // An endless shot only stops when it is told to.
   let endless = P.endTime > 1e8;
-  let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
+  // Some fuels light without a core and take their time, so with the deep rules fuel only counts once it has nearly stopped burning.
+  let lit = fuelBurned / max(P.fuelCount, 1.0);
+  let burning = P.deep == 1.0 && (lit < 0.02 || (fuelBurned - G.lastFuel) / max(P.fuelCount, 1.0) > 0.002 * G.dt);
+  G.lastFuel = fuelBurned;
+  let used = max(coreBurned / max(P.coreCount, 1.0), select(lit, 0.0, burning));
   if (!endless && used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
   // With the deep rules, a shot is not over while something solid is still on its way, or while the chain is growing.
   let moving = ((take(23u) > 0.02 * f32(P.count) && G.chain > 0.3) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
@@ -663,6 +689,8 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   var out: Out;
   let p = particles[i];
   let id = p.tag & 255u;
+  // How far it has turned, or how awake it is.
+  let turned = select(p.burned, f32(p.tag >> 16u) / 65535.0, id >= 40u);
   let corner = vec2f(f32(v & 1u), f32(v >> 1u)) * 2.0 - 1.0;
   let warm = clamp(log(1.0 + p.heat) / 6.0, 0.0, 1.0);
   let gas = clamp((p.volume - 1.0) * 0.6 + warm * 2.0, 0.0, 1.0);
@@ -678,16 +706,16 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   } else if (view.mode == 2.0) {
     out.colour = ramp(log2(1.0 / p.volume + 1.0) / 3.6);
   } else if (view.mode == 3.0) {
-    out.colour = mats[id].c.xyz * 0.22 + mats[id].g.xyz * 0.7 * select(0.0, p.burned, id >= 8u);
+    out.colour = mats[id].c.xyz * 0.22 + mats[id].g.xyz * 0.7 * select(0.0, turned, id >= 8u);
   } else if (view.mode == 4.0) {
     // Bent pieces warm up in colour, and cracked ones go pale.
     let s = strain[i];
     out.colour = mix(mats[id].c.xyz * 0.25 + ramp(length(s.xy) * 9.0) * smoothstep(0.002, 0.02, length(s.xy)), vec3f(0.92, 0.95, 1.0), s.z * 0.85);
   } else if (view.mode > 4.0) {
-    out.colour = mix(mats[id].c.xyz, mats[id].g.xyz, p.burned * f32(id >= 8u)) * 0.26;
+    out.colour = mix(mats[id].c.xyz, mats[id].g.xyz, turned * f32(id >= 8u)) * 0.26;
   } else {
     let hot = mix(vec3f(1.0, 0.66, 0.36), vec3f(1.0, 0.95, 0.86), smoothstep(0.35, 0.9, warm));
-    var base = select(mats[id].c.xyz, mix(mats[id].c.xyz, mats[id].g.xyz, p.burned), id >= 8u);
+    var base = select(mats[id].c.xyz, mix(mats[id].c.xyz, mats[id].g.xyz, turned), id >= 8u);
     if (id == 4u) {
       // Spent charge dims to smoke behind a bright burn front, so the core stays easy to see.
       let front = p.burned * (1.0 - p.burned) * 4.0;

@@ -53,6 +53,12 @@ The bytes are then written as base64url with no padding. The runs must add up to
 | 25 | Yeast | 37 | Fuse |
 | 26 | Coal | 38 | Suncloth |
 | 27 | Tar | 39 | Witness |
+| 40 | Ember core | 46 | Bloom core |
+| 41 | Frost core | 47 | Fog fuel |
+| 42 | Dawn core | 48 | Gleam fuel |
+| 43 | Storm core | 49 | Thunder fuel |
+| 44 | Choir core | 50 | Hymn fuel |
+| 45 | Crystal core | 51 | Smoulder fuel |
 
 Material may sit anywhere in the middle 200 by 200 cells, which is the part of the board that shows. `fromFile` empties any cell outside that. Until December 2026 the limit was a circle 92 cells from the centre, so an older copy of the game trims the corners of a newer design.
 

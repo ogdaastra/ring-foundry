@@ -1,9 +1,9 @@
-import { MAT, MAT_FLOATS, MAT_SLOTS, packMaterials, usesHum, type MaterialName } from './materials';
+import { MAT, MAT_FLOATS, MAT_SLOTS, isCore, packMaterials, usesHum, type MaterialName } from './materials';
 import {
   FLOATS_PER_PARTICLE, PARTICLES_PER_CELL, boardOf, buildParticles, scoreOf,
   type Design, type ParticleSet, type Quality,
 } from './board';
-import { DEEP_FLOATS, DEEP_FROM, DEEP_NAMES, packDeep, usesDeep, type DeepName } from './deep';
+import { DEEP_FLOATS, DEEP_FROM, DEEP_NAMES, WAKE_FROM, packDeep, usesDeep, type DeepName } from './deep';
 import { LAYERS, piecesOf } from './pieces';
 import * as D from './deep-shaders';
 import * as W from './shaders';
@@ -21,7 +21,7 @@ export const TUNING = {
 
 export const MAX_PARTICLES = 160_000;
 
-/** What the deep rules add. `turned` shares go from 0 to 1 and are kept under each material's own name. */
+/** What the deep rules add. The share that has turned, or that is awake for cores and fuels, goes from 0 to 1 and is kept under each material's own name. */
 export interface DeepReading extends Record<DeepName, number> {
   /** Average crack in everything that can crack, from 0 to 1. */
   cracked: number;
@@ -311,7 +311,7 @@ export class Simulator {
     const { piece } = piecesOf(cells);
     const best = new Map<number, number>();
     cells.forEach((id, i) => {
-      if (id !== MAT.core) return;
+      if (!isCore(id)) return;
       const chain = own[(((i / W.N) >> 1) * W.M + ((i % W.N) >> 1)) * 4 + 1];
       best.set(piece[i], Math.max(best.get(piece[i]) ?? 0, chain));
     });
@@ -404,8 +404,8 @@ export class Simulator {
   }
 
   private deepReading(row: Float32Array): DeepReading {
-    const turned = Object.fromEntries(DEEP_NAMES.map((n) => [n, row[MAT[n] - DEEP_FROM] / Math.max(this.counts[MAT[n]], 1)])) as Record<DeepName, number>;
-    const [cracked, light, flow, damp, sour, spore] = row.subarray(24);
+    const turned = Object.fromEntries(DEEP_NAMES.map((n) => [n, row[MAT[n] < WAKE_FROM ? MAT[n] - DEEP_FROM : MAT[n] - WAKE_FROM + 32] / Math.max(this.counts[MAT[n]], 1)])) as Record<DeepName, number>;
+    const [cracked, light, flow, damp, sour, spore] = row.subarray(24, 30);
     return { ...turned, cracked, light, flow, damp, sour, spore };
   }
 

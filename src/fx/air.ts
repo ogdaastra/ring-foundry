@@ -21,7 +21,7 @@ const AT: i32 = ${AIR_AT};
 const P0: f32 = ${REST.pressure.toFixed(1)};
 const GAMMA: f32 = 1.4;
 struct Params { count: u32, perCell: f32 }
-struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
+struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f, h: vec4f, i: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
 struct Globals { time: f32, dt: f32, level: f32, chain: f32, made: f32, stopAt: f32, done: u32, step: u32 }
 fn pressureOf(q: vec4f) -> f32 { return (GAMMA - 1.0) * (q.w - 0.5 * dot(q.yz, q.yz) / q.x); }
