@@ -2,16 +2,21 @@ import { MAT, MATERIALS } from './materials';
 
 /** Cells along one side of the board. */
 export const BOARD = 256;
-/** Designs must stay inside this radius so there is room to watch them burst. */
+/** How far the drawing area reaches from the centre to each side. All of the board that shows can be drawn on. */
+export const REACH = 100;
+/** The board was once a circle of this radius. The starters and missions made then still keep to it. */
 export const MAX_RADIUS = 92;
 /** How fast a burn front crosses the charge, in cells per unit of time. */
 export const BURN_SPEED = 2.2;
 
 /** How many cells the screen shows from side to side. */
-export const VIEW_CELLS = 200;
+export const VIEW_CELLS = 2 * REACH;
 
 /** Where a spark sits, in cells from the top left corner of the board. */
 export type Spark = [x: number, y: number];
+
+/** Whether a point lies on the part of the board that can be drawn on. */
+export const onBoard = ([x, y]: Spark): boolean => Math.abs(x - BOARD / 2) < REACH && Math.abs(y - BOARD / 2) < REACH;
 
 /** What the player draws. Treat it as read-only: every edit builds a new one. */
 export interface Drawing {

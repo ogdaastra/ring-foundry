@@ -22,6 +22,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm test` | Drawing tools, undo over 1,000 random edits, stored designs, mission goals, burn timing and shot reports |
 | `npm run build` | Types, then one self-contained page in `dist/` |
 | `npm run test:drawing` | Drawing, saving and firing on the real page in Chrome. Build first. Set `SHOTS` to a folder for screenshots |
+| `npm run test:shapes` | Free shapes on the real page in Chrome: drawing by hand and corner by corner, wrapping, moving, spark trails, keys, firing and sharing. Build first |
 | `npm run test:share` | Making and opening share links in Chrome, including broken and hostile ones. Build first |
 | `npm run test:missions` | Plays the first five missions in Chrome with the mouse. Each must fail as it starts, pass with its hint and have a reachable extra goal. It also checks the case file, letters, citations and orders. Build first. Add mission numbers to play only those |
 | `npm run test:campaign` | Fires a solution for every later mission, and for some orders, and judges them with the real goals. Build first. Add mission ids or order numbers to fire only those, or `1/3` for a third of them |
@@ -41,7 +42,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - [docs/hum.md](docs/hum.md) explains the hum and the materials that change state.
 - `src/sim/materials.ts` holds the invented constants. Start here to change how the game feels.
 - `src/design.ts` defines a design and how it is stored. [docs/design-format.md](docs/design-format.md) describes the format.
-- `src/draw/` is the drawing board. `strokes.ts` holds the tools as plain functions, `history.ts` is undo, and `editor.ts` handles the mouse, keyboard and canvas.
+- `src/draw/` is the drawing board. `strokes.ts` holds the tools as plain functions, `shapes.ts` the geometry behind free shapes and the stamps, `piece.ts` what the Move tool picks up, `history.ts` is undo, and `editor.ts` handles the mouse, keyboard and canvas.
 - `src/session.ts` and `src/store.ts` save the open design, in the browser's own database.
 - `src/share/` makes share links and opens them. The whole design sits after the `#`, so no server ever receives it.
 - `src/missions/` holds the campaign. [docs/missions.md](docs/missions.md) explains it and how to add a mission. After changing a material, run `npm run test:campaign` and `npm run test:missions`, because the targets may need to move.

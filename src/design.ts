@@ -1,4 +1,4 @@
-import { BOARD, MAX_RADIUS, type Design, type Spark } from './sim/board';
+import { BOARD, MAX_RADIUS, onBoard, type Design, type Spark } from './sim/board';
 import { MAT, type MaterialName } from './sim/materials';
 
 /**
@@ -23,8 +23,8 @@ const FINE = 16;
 const MAX_PACKED = Math.ceil((BOARD * BOARD * 2 * 4) / 3);
 const IDS = new Set<number>(Object.values(MAT));
 
-/** True where a design may have material. Outside is left clear so there is room to watch the burst. */
-export const inBounds = (x: number, y: number) => Math.hypot(x + 0.5 - BOARD / 2, y + 0.5 - BOARD / 2) < MAX_RADIUS;
+/** True where a design may have material. The simulation has more room beyond it, so bursts can fly off the sides. */
+export const inBounds = (x: number, y: number) => onBoard([x + 0.5, y + 0.5]);
 
 /** Each run of equal cells becomes its material id, then its length, seven bits a byte with the low bits first. */
 export function packCells(cells: Uint8Array): string {

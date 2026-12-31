@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { suite: [drawing share console whole, missions, hum, rooms effects, gpu] }
+      matrix: { suite: [drawing shapes share console whole, missions, hum, rooms effects, gpu] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

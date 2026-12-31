@@ -1,6 +1,6 @@
-import { emptyDesign, inBounds, ringDesign } from '../design';
+import { emptyDesign, ringDesign } from '../design';
 import type { Tool } from '../draw/strokes';
-import { BOARD, type Design } from '../sim/board';
+import { BOARD, MAX_RADIUS, type Design } from '../sim/board';
 import { MAT, MATERIALS, type MaterialName } from '../sim/materials';
 import { bestSqueeze, cost, count, gap, highest, weight, type Goal } from './facts';
 import type { PersonId } from './people';
@@ -70,7 +70,7 @@ export function painted(name: string, sparks: [x: number, y: number][], ...shape
   design.cells.forEach((_, i) => {
     const column = i % BOARD;
     const row = Math.floor(i / BOARD);
-    if (!inBounds(column, row)) return;
+    if (Math.hypot(column + 0.5 - BOARD / 2, row + 0.5 - BOARD / 2) >= MAX_RADIUS) return;
     for (const [material, hit] of shapes) if (hit(column + 0.5 - BOARD / 2, row + 0.5 - BOARD / 2)) design.cells[i] = MAT[material];
   });
   design.sparks = sparks.map(([x, y]) => [BOARD / 2 + x, BOARD / 2 + y]);
