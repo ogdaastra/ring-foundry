@@ -18,9 +18,10 @@ const tests = {
     check('a bang shatters glass and neither iron nor rubber', glass.cracked > 0.3 && iron.cracked === 0 && rubber.cracked === 0, f(glass.cracked));
   },
   async brick(shot) {
-    const oven = (wall) => shot({ paint: [['jar', 'box', -40, -8, 14, 16], ['tinder', 'box', -26, -8, 6, 16], ['tar', 'box', -20, -12, 24, 24], [wall, 'box', 4, -14, 3, 28], ['ice', 'box', 7, -8, 6, 16], ['stake', 'box', -26, 8, 6, 8]] });
-    const [brick, copper] = [await oven('brick'), await oven('copper')];
-    check('brick keeps heat from ice that copper lets through', brick.ice < 0.8 * copper.ice && copper.ice > 0.1, `${f(brick.ice)} and ${f(copper.ice)}`);
+    // A glowing filament makes no gas, so the only way to the ice is through the wall.
+    const wall = (material) => shot(circuit('filament', [material, 'box', -8, 3, 16, 4], ['ice', 'box', -8, 7, 16, 6]));
+    const [brick, copper] = [await wall('brick'), await wall('copper')];
+    check('brick keeps heat from ice that copper lets through', brick.ice < 0.2 * copper.ice && copper.ice > 0.1, `${f(brick.ice)} and ${f(copper.ice)}`);
   },
   async filament(shot) {
     const [lit, broken, loose] = [await shot(circuit('filament')), await shot(circuit(null)), await shot(circuit('filament', ['void', 'box', 46, -8, 14, 16]))];
@@ -156,12 +157,24 @@ async function open() {
     };
     sim.load(design, 'medium');
     const start = await away();
-    const r = await sim.runToEnd(design, 'medium', batch);
+    await sim.chainAtRest();
+    sim.fire();
+    const readings = [];
+    /** The nearest the watched material came to the middle. A loose piece can fly on past it. */
+    let nearest = start;
+    for (let done = false; !done;) {
+      sim.encodeSteps(batch, false);
+      const now = await sim.progress(readings.length);
+      readings.push(...now.rows);
+      nearest = Math.min(nearest, await away());
+      done = now.done;
+    }
+    const r = { readings, score: sim.summarise(readings).score };
     if (!r.readings.every((x) => Object.values(x).every(Number.isFinite))) throw new Error('A reading is not a number.');
     const near = (t) => r.readings.findLast((x) => x.time <= t);
     const most = {};
     for (const x of r.readings) for (const k in x) most[k] = Math.max(most[k] ?? 0, x[k]);
-    return { cracked: 0, ...most, score: r.score, isDeep: sim.isDeep, print: await sim.fingerprint(), ironPulled: start - await away(),
+    return { cracked: 0, ...most, score: r.score, isDeep: sim.isDeep, print: await sim.fingerprint(), ironPulled: start - nearest,
       flowAt40: near(40).flow ?? 0, flowAt80: near(80).flow ?? 0, filamentAt80: near(80).filament ?? 0 };
   }, [spec, watched, gone, batch]);
   return { page, shot, problems };

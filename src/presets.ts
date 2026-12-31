@@ -73,6 +73,6 @@ export const PRESETS: Preset[] = [
 // The witness starter is the first one with a lamp wired up outside it.
 {
   const design = PRESETS.find((p) => p.id === 'observer')!.design;
-  const add = painted('', [], ['jar', box(-20, 64, 12, 12)], ['copper', box(-8, 68, 5, 5)], ['witness', box(-3, 60, 8, 13)], ['filament', box(5, 68, 10, 5)], ['stake', box(15, 64, 12, 12)]);
+  const add = painted('', [], ['jar', box(-20, 80, 12, 12)], ['copper', box(-8, 84, 5, 5)], ['witness', box(-3, 76, 8, 13)], ['filament', box(5, 84, 10, 5)], ['stake', box(15, 80, 12, 12)]);
   add.cells.forEach((id, i) => { if (id) design.cells[i] = id; });
 }

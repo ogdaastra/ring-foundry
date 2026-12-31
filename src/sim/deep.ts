@@ -116,7 +116,7 @@ export const DEEP: Partial<Record<MaterialName, Deep>> = {
   magnet: { feels: { heat: 1 }, how: 'back', at: 0.6, blur: 0.2, rate: 1, body: { stiff: 0.8, cracks: 0.1, grip: 0.8 }, carries: [0.6, 0.6], magnet: 1, drawn: 1 },
   fuse: { feels: { flow: 1, heat: 1 }, how: 'once', at: 1.5, blur: 0.3, rate: 0.6, body: { stiff: 0.1, yields: 0.03, grip: 0.2, after: 0 }, carries: [3, 0], resists: 0.03 },
   suncloth: { feels: { light: 1 }, how: 'back', at: 0.25, blur: 0.15, rate: 1, body: { stiff: 0.05, grip: 0.2 }, carries: [1, 1], pours: [0, 0.4], blocks: 0.3 },
-  witness: { feels: { chain: 1 }, how: 'once', at: 0.35, blur: 0.15, rate: 3, body: { stiff: 0.6, cracks: 0.1, grip: 0.5 }, carries: [0, 4], blocks: 0.05 },
+  witness: { feels: { chain: 1 }, how: 'once', at: 0.25, blur: 0.15, rate: 3, body: { stiff: 0.6, cracks: 0.1, grip: 0.5 }, carries: [0, 4], blocks: 0.05 },
 };
 
 /** First of the materials that need the deep rules. */

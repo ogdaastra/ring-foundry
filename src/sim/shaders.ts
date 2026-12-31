@@ -449,7 +449,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let lose = f32(atomicExchange(&coarse[i * 3u + 1u], 0)) / COARSE_FIX;
   let bounce = f32(atomicExchange(&coarse[i * 3u + 2u], 0)) / COARSE_FIX;
   // Empty space leaks. Solid material in the way reduces that leak.
-  let leak = ${deep ? 0.05 : 0.05} * exp(-6.0 * (bounce + lose));
+  let leak = 0.05 * exp(-6.0 * (bounce + lose));
   ${deep ? 'let source = make * clamp(own[i].x / max(own[i].y, 0.0001), 0.0, 1.0);' : 'let source = select(make, make * phi[i] / G.made, G.made > 0.0);'}
   field[i] = vec4f(1.0 / (3.0 * (bounce + lose + 0.04)), lose + leak + 0.0005, make, source);
   atomicAdd(&tally[8], u32(round(source * 268435456.0)));
@@ -517,7 +517,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     if (field[j].z > 0.002) {
       if (core) { best = max(best, near.y * FADE); }
       level = max(level, select(near.z - 0.05, near.z, core));
-    } else if (!core) { level = max(level, near.z - 0.1); }
+    } else if (!core) { level = max(level, near.z - 0.02); }
   }
   let here = max(mix(me.x, sum / (total + f.y), 1.5), 0.0);
   own[i] = vec4f(here, max(here, best), level, 0.0);
@@ -623,7 +623,7 @@ fn main() {
   let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
   if (!endless && used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
   // With the deep rules, a shot is not over while something solid is still on its way, or while the chain is growing.
-  let moving = (take(23u) > 0.02 * f32(P.count) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
+  let moving = ((take(23u) > 0.02 * f32(P.count) && G.chain > 0.3) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
   if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || (!endless && G.step >= MAX_STEPS)) { G.done = 1u; }
 
   var dt = min(P.dtMax, select(0.4, 0.6, P.deep == 1.0) / max(fastest, 0.001));
