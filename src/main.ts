@@ -11,6 +11,9 @@ import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
 import { spreadSparks } from './draw/strokes';
 import { events, type Game } from './game';
+import { MISSIONS } from './missions/campaign';
+import { passes } from './missions/facts';
+import { orderById } from './missions/orders';
 import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
 import { explain } from './report';
@@ -57,6 +60,7 @@ const game: Game = {
   show: async (next, keep) => opened(await session.openNew(next, keep)),
   save: () => session.saveOwn(editor.drawing),
   leave: async () => opened(await session.restore()),
+  limit: (kit) => toolbox.limit(kit),
 };
 
 const seedBox = $<HTMLInputElement>('seed');
@@ -394,6 +398,6 @@ $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
 $<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-Object.assign(window, { ringFoundry: { MAT, BOARD, emptyDesign, Simulator, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
+Object.assign(window, { ringFoundry: { MAT, BOARD, emptyDesign, Simulator, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim, MISSIONS, passes, orderById } });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
 if (location.hash !== '#lab') start();
