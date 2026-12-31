@@ -1,5 +1,6 @@
 import './console.css';
 import { toFile } from '../design';
+import { cue } from '../fx/sound';
 import type { Game } from '../game';
 import { arrival, type Arrival } from '../report';
 import { boardOf, type Design, type Quality } from '../sim/board';
@@ -49,7 +50,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   const chart = new Chart($('recorder'), { channels: ['chain', 'squeeze', 'reaction', 'score'], label: 'Chart of the shot. The full report has the same numbers in a table.', hover: (t) => seek(t) });
   $('recorder').append(key);
 
-  for (const id of ['speed', 'view', 'count']) makeKnob($<HTMLSelectElement>(id));
+  for (const id of ['speed', 'view', 'count']) makeKnob($<HTMLSelectElement>(id), () => cue('switch'));
 
   const log = new ShotLog();
   const windows = new LogWindow(log, game);
@@ -158,7 +159,10 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
       grew ||= p.chain > 1;
       const on = lampsAt(r, p, { grew }, amounts, push0!);
       for (const name in on) {
-        if (on[name as EventName] && !first.has(name as EventName)) first.set(name as EventName, r.time);
+        if (on[name as EventName] && !first.has(name as EventName)) {
+          first.set(name as EventName, r.time);
+          if (name === 'drifting') cue('alarm');
+        }
         lamps[name as EventName].show(on[name as EventName]);
       }
     }
