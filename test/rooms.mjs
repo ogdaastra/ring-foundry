@@ -33,7 +33,7 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ring-foundry-rooms')));
   check('the shot is remembered', stored.length === 1 && stored[0].outcome.score > 0, `score ${stored[0]?.outcome.score}`);
 
-  const before = await page.evaluate(() => document.getElementById('name').textContent + document.body.dataset.mode);
+  const before = await page.evaluate(() => document.getElementById('name').value + document.body.dataset.mode);
   await door(page, 'range').click();
   await inRange(page);
   const burst = await page.evaluate(() => document.querySelector('.room3d').range.burst());
@@ -51,7 +51,7 @@ try {
   }
   await page.locator('.room3d canvas').first().focus();
   for (const key of ['b', 'z', 'Delete', '3']) await page.keyboard.press(key);
-  check('keys stay in the room', await page.evaluate(() => document.getElementById('name').textContent + document.body.dataset.mode) === before);
+  check('keys stay in the room', await page.evaluate(() => document.getElementById('name').value + document.body.dataset.mode) === before);
   await page.click('.leave');
   await page.waitForFunction(() => !document.querySelector('.room3d'));
 
@@ -92,8 +92,10 @@ try {
   await page.selectOption('.museum-desk select', { index: 1 });
   await page.getByRole('button', { name: 'Open on the board' }).click();
   await page.waitForFunction(() => !document.querySelector('.room3d'));
-  check('a design opens on the board', (await page.locator('#name').textContent()) === stored[0].name);
-  check('no errors', !problems.length, problems.join(' | '));
+  check('a design opens on the board', (await page.locator('#name').inputValue()) === stored[0].name);
+  // The screenshots themselves cause this one.
+  const real = problems.filter((p) => !/GPU stall due to ReadPixels/.test(p));
+  check('no errors', !real.length, real.join(' | '));
   await page.close();
 
   // A walk with the glide on, across a doorway.
