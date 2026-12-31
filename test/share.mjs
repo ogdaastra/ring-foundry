@@ -1,7 +1,7 @@
 // Makes, sends and opens share links on the real page, including broken and hostile ones.
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, end } = await serve();
+const { browser, url, check, watch, quicker, end } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 const size = { viewport: { width: 1366, height: 768 } };
 try {
@@ -145,6 +145,7 @@ try {
   // A shared design fires, and the scatter number changes the shot but not the drawing.
   await sender.evaluate((h) => { location.hash = h; }, new URL(link).hash);
   await sender.waitForFunction(() => !document.getElementById('shared').hidden && !document.getElementById('fire').disabled);
+  await quicker(sender);
   await sender.selectOption('#speed', '6');
   const shoot = async () => {
     await sender.evaluate(() => { window.shot = null; window.stop = window.ringFoundry.game.on('shot', (s) => { window.shot = s.result.score; }); });

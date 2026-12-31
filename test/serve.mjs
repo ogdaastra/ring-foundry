@@ -13,7 +13,7 @@ export async function serve() {
     args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader'],
   });
   let failed = 0;
-  return {
+  const kit = {
     browser,
     url: `http://127.0.0.1:${server.address().port}/`,
     check(name, ok, detail = '') { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${detail}`); },
@@ -25,6 +25,22 @@ export async function serve() {
       page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
       return problems;
     },
+    /** Turns the detail down, for shots where only the page around them matters. The switch is in a closed window. */
+    async quicker(page) {
+      await page.evaluate(() => { const list = document.getElementById('quality'); list.value = 'low'; list.dispatchEvent(new Event('change')); });
+      await page.waitForFunction(() => !document.getElementById('fire').disabled);
+    },
+    /** Runs the parts named on the command line, or all of them, side by side. Each opens its own pages. */
+    async parts(all) {
+      const names = process.argv.slice(2);
+      const odd = names.filter((n) => !all[n]);
+      if (odd.length) kit.check(`there is a part called ${odd.join(' and ')}`, false, `Pick from ${Object.keys(all).join(', ')}.`);
+      await Promise.all(Object.entries(all).filter(([n]) => !names.length || names.includes(n)).map(async ([name, run]) => {
+        try { await run(); } catch (error) { kit.check(`${name} ran to the end`, false, error.stack); }
+      }));
+      await kit.end();
+    },
     async end() { await browser.close(); server.close(); process.exit(failed ? 1 : 0); },
   };
+  return kit;
 }

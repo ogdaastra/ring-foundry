@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 30000",
     "test:endless": "node test/endless.mjs",
     "test:deep": "node test/deep.mjs",
     "test:hum": "node test/hum.mjs",
@@ -30,7 +30,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "webgpu": "^0.6.2"
   },
   "dependencies": {
     "@fontsource/courier-prime": "^6.0.1",

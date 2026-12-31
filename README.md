@@ -26,15 +26,19 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:drawing` | Drawing, saving and firing on the real page in Chrome. Build first. Set `SHOTS` to a folder for screenshots |
 | `npm run test:shapes` | Free shapes on the real page in Chrome: drawing by hand and corner by corner, wrapping, moving, spark trails, keys, firing and sharing. Build first |
 | `npm run test:share` | Making and opening share links in Chrome, including broken and hostile ones. Build first |
-| `npm run test:missions` | Plays the first five missions in Chrome with the mouse. Each must fail as it starts, pass with its hint and have a reachable extra goal. It also checks the case file, letters, citations and orders. Build first. Add mission numbers to play only those |
-| `npm run test:campaign` | Fires a solution for every later mission, and for some orders, and judges them with the real goals. Build first. Add mission ids or order numbers to fire only those, or `1/3` for a third of them |
-| `npm run test:deep` | A promise for each of the 24 deep materials, such as glass shattering and salt carrying current once wet, and exact replays of deep shots. Build first. Add check names to run only those |
-| `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules, in Chrome. Build first. Add check names to run only those |
+| `npm run test:missions` | The missions in Chrome with the mouse: every solution of the first chapter is drawn exactly as `test:campaign` fires it, one mission is played from failing to its extra goal, and then the letters, case file, citations, orders and sandbox. Build first. Add part names to run only those, such as `-- drawing playing` |
+| `npm run test:campaign` | Fires a solution for every mission that needs a shot, and for some orders, and judges them with the real goals. No browser or build needed. Add mission ids or order numbers to fire only those, or `1/3` for a third of them |
+| `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules. No browser or build needed. Add check names to run only those |
+| `npm run test:deep` | A promise for each of the 24 deep materials, such as glass shattering and salt carrying current once wet. No browser or build needed. Add check names to run only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
-| `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |
-| `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first |
-| `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first |
-| `npm run test:gpu` | Real shots in Chrome on the software graphics device. Build first |
+| `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first. Add `even`, `bells`, `page` or `deep` to run only those parts |
+| `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first. Add `range`, `views`, `museum`, `visits` or `glide` to run only those parts |
+| `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first. Add `firstVisit`, `rooms` or `lastLetter` to run only those parts |
+| `npm run test:gpu` | Physics promises on real shots, such as repeats that match exactly. No browser or build needed |
+
+The shot tests, `campaign`, `hum`, `deep` and `gpu`, run on Mesa's software graphics device on Linux (`sudo apt install mesa-vulkan-drivers`) and on the graphics card elsewhere. They remember each result in `test/_shots`, and only fire a design again when the simulation, the design or the driver has changed. Set `FRESH=1` to fire everything again.
+
+On GitHub the tests are spread over about 20 machines, and take a little over a minute in all. A change to the simulation or the missions takes a few minutes, because every design is fired again.
 
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
 
