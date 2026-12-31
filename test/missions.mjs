@@ -102,6 +102,7 @@ try {
     await look(`${n}-done`);
     await back();
     await better();
+    await look(`${n}-better`);
     await fire();
     check(`${n} has a reachable extra`, await passed() && await extra() === 'met', await values());
     await back();
@@ -218,8 +219,11 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.getElementById('name').value);
   check('a reload stays in the sandbox', await page.locator('.mission').isHidden());
-  await button('Missions').click();
-  await go(3);
+  await button('Missions').click(); // Goes to the next one to do, which may be in another chapter.
+  await fileLetter();
+  await button('Case file').click();
+  await page.locator('.missions button').nth(2).click();
+  await settled();
   check('the mission kept its board', (await board()).cells === mine.cells);
   await button('Start over').click();
   check('starting over asks once more', (await board()).cells === mine.cells);
