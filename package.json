@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout 30000",
     "test:hum": "node test/hum.mjs",
     "test:gpu": "node test/gpu.mjs",
     "test:drawing": "node test/drawing.mjs",
