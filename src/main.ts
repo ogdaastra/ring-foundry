@@ -14,6 +14,7 @@ import { Session } from './session';
 import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
 import { MATERIALS } from './sim/materials';
 import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
+import { receiveLinks, setUpSharing } from './share/share';
 import { Store } from './store';
 import { Graph } from './ui/graph';
 import { Library } from './ui/library';
@@ -60,6 +61,20 @@ const game: Game = {
   leave: async () => opened(await session.restore()),
 };
 
+const seedBox = $<HTMLInputElement>('seed');
+/** Another seed builds other particles from the same drawing, so it is saved like any change. */
+function reseed(seed: number) {
+  if (seed !== session.seed) {
+    session.seed = seed;
+    session.save(editor.drawing);
+    drawingChanged();
+    tell('changed', design());
+  }
+  showSession();
+}
+seedBox.onchange = () => reseed(Math.min(999_999, Math.max(0, Math.round(seedBox.valueAsNumber || 0))));
+$('reseed').onclick = () => reseed(Math.floor(Math.random() * 1_000_000));
+
 const quality = () => $<HTMLSelectElement>('quality').value as Quality;
 const design = (): Design => ({ name: session.name, seed: session.seed, ...editor.drawing });
 const isEmpty = () => !editor.drawing.cells.some((id) => id);
@@ -105,6 +120,7 @@ function showDrawing() {
 
 function showSession() {
   if (document.activeElement !== nameBox) nameBox.value = session.name;
+  seedBox.value = String(session.seed);
   const words = { untouched: '', saving: 'Saving…', saved: 'Saved', failed: 'Not saved: this browser is blocking storage' };
   $('saved').textContent = words[session.state];
   $('saved').classList.toggle('failed', session.state === 'failed');
@@ -331,7 +347,8 @@ async function start() {
     },
     gone: async () => opened(await session.openNew(PRESETS[0].design)),
   });
-  opened(await session.restore());
+  setUpSharing(game);
+  if (!await receiveLinks(game).open()) opened(await session.restore());
   $('designs').onclick = () => { library.show().catch(console.error); };
   $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
   nameBox.onchange = () => {

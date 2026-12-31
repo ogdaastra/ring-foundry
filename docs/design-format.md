@@ -47,7 +47,7 @@ Material may only sit within 92 cells of the centre. `fromFile` empties any cell
 
 ## Notes for later work
 
-- **Share links:** the starters are 1,100 to 1,640 characters of JSON. Compressed with raw deflate and written as base64url, they come to about 750 to 1,080.
+- **Share links** are the page's address, then `#d=`, then this JSON compressed with raw deflate and written as base64url. `src/share/link.ts` reads and writes them, and limits how far a link may unpack before `fromFile` checks it. The starters come to about 750 to 1,080 characters.
 - **Missions:** a mission can keep its starting board as one of these files. `ringDesign` in `src/design.ts` builds one from a list of rings, as the starters do.
 - **In memory** a design is a `Design`: a `Uint8Array` of cells, spark positions in cells, a name and a seed. Treat it as read-only. Every edit makes a new one, and undo depends on that.
 
