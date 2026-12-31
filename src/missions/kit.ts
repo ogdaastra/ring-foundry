@@ -1,7 +1,7 @@
 import { emptyDesign, inBounds, ringDesign } from '../design';
 import type { Tool } from '../draw/strokes';
 import { BOARD, type Design } from '../sim/board';
-import { MAT, type MaterialName } from '../sim/materials';
+import { MAT, MATERIALS, type MaterialName } from '../sim/materials';
 import { bestSqueeze, cost, count, gap, highest, weight, type Goal } from './facts';
 import type { PersonId } from './people';
 
@@ -36,20 +36,21 @@ export interface Mission {
 
 /** Every shot mission asks for this, so an oversized core that goes off by itself never counts. */
 export const calm: Goal = { text: 'Chain at rest 0.99 or less', read: (f) => f.rest, most: 0.99, places: 2 };
+const named = (m: MaterialName) => MATERIALS[m].label.toLowerCase();
 const words = (n: number) => n.toLocaleString('en');
 export const score = (least: number): Goal => ({ text: `Score ${least} or more`, read: (f) => f.shot?.score, least, places: 1 });
 export const squeezed = (least: number): Goal => ({ text: `Core squeeze ${least.toFixed(2)} or more`, read: (f) => f.shot && bestSqueeze(f.shot), least, places: 2 });
 export const restAtMost = (most: number): Goal => ({ text: `Chain at rest ${most.toFixed(2)} or less`, read: (f) => f.rest, most, places: 2 });
-export const atMost = (material: MaterialName, most: number): Goal => ({ text: `At most ${words(most)} cells of ${material}`, read: (f) => count(f.design, material), most });
-export const atLeast = (material: MaterialName, least: number): Goal => ({ text: `At least ${words(least)} cells of ${material}`, read: (f) => count(f.design, material), least });
-export const without = (material: MaterialName): Goal => ({ text: `No ${material}`, read: (f) => count(f.design, material), most: 0 });
+export const atMost = (material: MaterialName, most: number): Goal => ({ text: `At most ${words(most)} cells of ${named(material)}`, read: (f) => count(f.design, material), most });
+export const atLeast = (material: MaterialName, least: number): Goal => ({ text: `At least ${words(least)} cells of ${named(material)}`, read: (f) => count(f.design, material), least });
+export const without = (material: MaterialName): Goal => ({ text: `No ${named(material)}`, read: (f) => count(f.design, material), most: 0 });
 export const costAtMost = (most: number): Goal => ({ text: `Costs ${words(most)} crowns or less`, read: (f) => cost(f.design), most });
 export const weighsAtMost = (most: number): Goal => ({ text: `Weighs ${words(most)} or less`, read: (f) => weight(f.design), most });
 export const sparksAtMost = (most: number): Goal => ({ text: most === 1 ? 'One spark' : `At most ${most} sparks`, read: (f) => f.design.sparks.length, most });
 export const fuelBurned = (least: number): Goal => ({ text: `${least}% of the fuel burned, or more`, read: (f) => f.shot && f.shot.fuelShare * 100, least });
 
 export const glows = (least: number): Goal => ({ text: `Lantern ${least}% lit, or more`, read: (f) => f.shot && highest(f.shot, 'glow') * 100, least });
-export const apart = (a: MaterialName, b: MaterialName, least: number): Goal => ({ text: `${least} cells or more between ${a} and ${b}`, read: (f) => gap(f.design, a, b), least });
+export const apart = (a: MaterialName, b: MaterialName, least: number): Goal => ({ text: `${least} cells or more between ${named(a)} and ${named(b)}`, read: (f) => gap(f.design, a, b), least });
 
 /** Takes away every cell that `cut` picks, measured from the centre. */
 export function carve(design: Design, cut: (x: number, y: number, id: number) => boolean): Design {

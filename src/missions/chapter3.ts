@@ -53,7 +53,7 @@ export const CHAPTER3: Mission[] = [
     says: 'New rule. Six hundred cells of sponge in every crate. Do not ask me where.',
     brief: 'Sponge soaks up chain particles and calms whatever it touches. The insurers insist on it, but they do not say where it goes. Find a place where it does no harm.',
     goals: [atLeast('sponge', 600), calm, score(40)],
-    extra: score(46),
+    extra: score(48),
     hint: 'The shell already stands between the core and everything outside it. Sponge on the far side of the shell soaks up very little, and it even adds a little weight to the push.',
     marks: [{ shape: 'circle', r: 12 }, { shape: 'circle', r: 18 }, { shape: 'circle', r: 23 }],
     start: ringDesign('Mission 14: Safe journey', 16, [['core', 12], ['sponge', 7], ['shell', 5], ['charge', 31]]),

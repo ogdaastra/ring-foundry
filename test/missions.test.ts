@@ -164,7 +164,8 @@ describe('orders', () => {
       const design = ringDesign('x', a.sparks, a.layers);
       const facts = { design, rest: a.rest, shot: { score: a.score } } as Facts;
       for (const g of [...o.goals, o.extra]) expect(passes(g, facts), `${n}: ${g.text}`).toBe(true);
-      expect(new Set(o.goals.map((g) => g.text)).size, String(n)).toBe(4);
+      expect(new Set(o.goals.map((g) => g.text)).size, String(n)).toBe(o.goals.length);
+      expect(o.goals.length).toBeGreaterThan(2);
     }
   });
   it('come out the same from the same number or day', () => {

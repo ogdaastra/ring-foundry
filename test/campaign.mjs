@@ -1,7 +1,8 @@
 // Fires a design for every mission after the first chapter, and for a few orders. Every starting
 // board must fail, and the solutions in test/solutions.mjs must meet the goals and then the extra.
+// It also earns every citation a shot can earn.
 // Add mission ids or order numbers to fire only those, or a share of the work such as 1/3.
-import { SOLUTIONS, build, rings } from './solutions.mjs';
+import { CITED, SOLUTIONS, build, rings } from './solutions.mjs';
 import { serve } from './serve.mjs';
 
 const { browser, url, check, watch, end } = await serve();
@@ -18,7 +19,10 @@ try {
   const later = missions.slice(5);
   check('every mission has a solution', later.every((id) => SOLUTIONS[id]), later.filter((id) => !SOLUTIONS[id]).join(' '));
 
-  let ids = [...later.filter((id) => SOLUTIONS[id]), ...ORDERS];
+  const cited = await page.evaluate(() => window.ringFoundry.CITATIONS.filter((c) => c.shot).map((c) => c.id));
+  check('every citation for a shot has a shot', cited.every((id) => CITED[id]), cited.filter((id) => !CITED[id]).join(' '));
+
+  let ids = [...later.filter((id) => SOLUTIONS[id]), ...ORDERS, ...cited.map((id) => `citation-${id}`)];
   const [arg] = process.argv.slice(2);
   const share = arg?.match(/^(\d+)\/(\d+)$/);
   if (share) ids = ids.filter((_, i) => i % +share[2] === +share[1] - 1);
@@ -36,6 +40,16 @@ try {
   }, [id, moves]);
 
   for (const id of ids) {
+    if (id.startsWith('citation-')) {
+      const name = id.slice('citation-'.length);
+      const earned = await page.evaluate(async ([name, moves]) => {
+        const design = window.build(moves);
+        const shot = await window.sim.runToEnd(design, 'medium');
+        return { ok: window.ringFoundry.CITATIONS.find((c) => c.id === name).shot({ design, rest: shot.rest, shot }), detail: `score ${shot.score.toFixed(1)}, core ${shot.coreShare.toFixed(3)}, fuel ${shot.fuelShare.toFixed(2)}, squeeze ${Math.max(...shot.readings.map((r) => r.squeeze)).toFixed(2)}` };
+      }, [name, CITED[name]]);
+      check(`${id} can be earned`, earned.ok, earned.detail);
+      continue;
+    }
     const start = await fire(id);
     check(`${id} fails as it starts`, !start.met, start.detail);
     if (SOLUTIONS[id]) {

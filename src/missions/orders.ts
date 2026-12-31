@@ -51,7 +51,7 @@ const THANKS = [
   'A thank you card has come. Petra has pinned it up over the hole in the wall.',
 ];
 
-interface Limit { goal: Goal; fits: (row: FiredRow) => boolean; outline?: Mission['outline'] }
+interface Limit { goal: Goal; fits: (row: FiredRow) => boolean; outline?: Mission['outline']; calm?: boolean }
 const upTo = (value: number, step: number) => Math.ceil(value / step) * step;
 const uses = (row: FiredRow, material: MaterialName) => row.layers.some(([m]) => m === material);
 
@@ -66,7 +66,7 @@ function limitsFor(row: FiredRow): Limit[] {
     { goal: { text: `Within ${wide} cells of the centre`, read: (f) => reach(f.design), most: wide }, fits: (r) => r.reach <= wide, outline: { shape: 'circle', r: wide } },
   ];
   if (row.sparks <= 8) out.push(most('sparks', row.sparks, sparksAtMost));
-  if (row.rest <= 0.88) out.push(most('rest', upTo(row.rest * 100 + 1, 2) / 100, restAtMost));
+  if (row.rest <= 0.88) out.push({ ...most('rest', upTo(row.rest * 100 + 1, 2) / 100, restAtMost), calm: true });
   for (const material of ['shell', 'mirror'] as const) if (!uses(row, material)) out.push({ goal: without(material), fits: (r) => !uses(r, material) });
   return out;
 }
@@ -107,7 +107,8 @@ export function order(number: number, id = `order-${number}`, name = `Order ${nu
     from: 'sack',
     says: pick(CLIENTS),
     brief: `${level.word}. Draw it any way you like, as long as it meets the client’s terms.`,
-    goals: [...limits.map((l) => l.goal), calm, score(least)],
+    // A client who wants it calmer than usual has already said so.
+    goals: [...limits.map((l) => l.goal), ...(limits.some((l) => l.calm) ? [] : [calm]), score(least)],
     extra: score(Math.floor(row.score * 0.98)),
     hint: `The archive has one that works. From the middle outward it goes ${words.slice(0, -1).join(', ')} and ${words.at(-1)}, with ${row.sparks} sparks.`,
     marks: edges.slice(0, 2).map((r) => ({ shape: 'circle', r })),

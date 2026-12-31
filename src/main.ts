@@ -16,6 +16,7 @@ import { Editor } from './draw/editor';
 import { spreadSparks } from './draw/strokes';
 import { events, type Game } from './game';
 import { MISSIONS } from './missions/campaign';
+import { CITATIONS } from './missions/citations';
 import { passes } from './missions/facts';
 import { measure, orderById } from './missions/orders';
 import { startMissions } from './missions/start';
@@ -435,6 +436,6 @@ async function photo() {
 
 Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
 // test/campaign.mjs judges its shots with the missions' own goals.
-Object.assign((window as unknown as { ringFoundry: object }).ringFoundry, { MAT, BOARD, emptyDesign, MISSIONS, passes, orderById, measure });
+Object.assign((window as unknown as { ringFoundry: object }).ringFoundry, { MAT, BOARD, emptyDesign, MISSIONS, passes, orderById, measure, CITATIONS });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
 if (location.hash !== '#lab') start();

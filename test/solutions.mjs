@@ -161,3 +161,19 @@ export const SOLUTIONS = {
     extra: rings(16, ['sponge', 3], ['core', 10], ['sponge', 3], ['shell', 5], ['charge', 45]),
   },
 };
+
+/** A shot that earns each citation that a shot can earn. */
+export const CITED = {
+  light: SOLUTIONS.bill.pass,
+  hundred: SOLUTIONS.heart.extra,
+  windows: SOLUTIONS.last.extra,
+  match: rings(1, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 60]),
+  vice: rings(24, ['core', 8], ['mirror', 6], ['shell', 5], ['charge', 60]),
+  thrift: SOLUTIONS.bill.extra,
+  plate: SOLUTIONS.hollow.extra,
+  furnace: SOLUTIONS.race.extra,
+  offcentre: SOLUTIONS.pipe.pass,
+  sleeper: SOLUTIONS.open.pass,
+  eager: rings(16, ['core', 16], ['shell', 8], ['charge', 40]),
+  coreless: SOLUTIONS.hush.extra,
+};
