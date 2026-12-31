@@ -1,7 +1,9 @@
 import type { DesignFile } from './design';
 import type { Report } from './report';
 import type { Design } from './sim/board';
-import type { ShotResult } from './sim/sim';
+import type { Count } from './console/countdown';
+import type { Kit } from './ui/toolbox';
+import type { Reading, ShotResult } from './sim/sim';
 
 export interface GameEvents {
   /** Another design was put on the board. */
@@ -10,6 +12,16 @@ export interface GameEvents {
   changed: Design;
   /** The chain reading for the design at rest has settled. */
   rest: { design: Design; chain: number };
+  /** One beat of the countdown before a shot. */
+  count: Count;
+  /** The charge was set off. */
+  fired: { design: Design; rest: number };
+  /** New readings came back while a shot runs, oldest first. */
+  readings: Reading[];
+  /** The step on show, while a shot runs and while its replay is played or dragged. */
+  playhead: { reading: Reading; step: number; steps: number; playing: boolean };
+  /** The countdown was held, or a shot was stopped or cleared away. */
+  cleared: void;
   /** A shot ran to its end. Stopped shots do not count. */
   shot: { design: Design; rest: number; result: ShotResult; report: Report };
 }
@@ -28,6 +40,11 @@ export interface Game {
   save: () => Promise<void>;
   /** Reopens the design the player had saved last, or the first starter. */
   leave: () => Promise<void>;
+  /**
+   * Shows only these materials and tools in the toolbox, or everything for null.
+   * Reports and warnings that use a word in `avoid` are left out.
+   */
+  limit: (kit: Kit | null, avoid?: readonly string[]) => void;
   /** Listens for an event. Returns a function that stops listening. */
   on: <K extends keyof GameEvents>(event: K, listener: (detail: GameEvents[K]) => void) => () => void;
 }

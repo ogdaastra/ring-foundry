@@ -1,0 +1,13 @@
+.replay-bar { display: grid; gap: 0.35rem; padding: 1.6rem 0.8rem 0.6rem; color: #ece4d0; background: linear-gradient(transparent, rgba(6, 9, 8, 0.82) 38%); border-radius: 0 0 6px 6px; }
+.replay-track { position: relative; height: 22px; }
+.replay-track input { position: absolute; inset: 0; width: 100%; margin: 0; height: 22px; accent-color: var(--lamp); cursor: pointer; }
+.replay-ticks { position: absolute; inset: 0 8px; pointer-events: none; }
+.replay-ticks i { position: absolute; top: -5px; width: 2px; height: 7px; margin-left: -1px; background: var(--lamp); }
+.replay-row { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.replay-row button, .replay-row select { color: #ece4d0; background: rgba(38, 46, 42, 0.9); border: 1px solid #56665d; border-radius: 3px; min-height: 32px; padding: 0.2rem 0.5rem; font: inherit; }
+.replay-row button:hover, .replay-row select:hover { border-color: var(--lamp); }
+.replay-row svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+.replay-name { flex: 1; min-width: 0; padding-left: 0.5rem; color: var(--lamp); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.loud { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.8rem; }
+.loud input { flex: 1; accent-color: var(--lamp); }
+.loud output { min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }

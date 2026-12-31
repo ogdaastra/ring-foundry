@@ -294,7 +294,7 @@ export class Editor {
     } else cross(pointer);
     if (this.byKeyboard && settings.tool !== 'box') cross(pointer);
     if (!label) return;
-    g.font = `700 ${14 * ink}px 'Saira Semi Condensed', sans-serif`;
+    g.font = `700 ${14 * ink}px 'National Park', sans-serif`;
     const w = g.measureText(label).width + 14 * ink;
     const size = VIEW_CELLS * k;
     const x = Math.min(X(pointer[0]) + 14 * ink, size - w - 4 * ink);

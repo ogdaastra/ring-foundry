@@ -2,49 +2,112 @@
 .places button { border-radius: 0; }
 .places button:first-child { border-radius: 4px 0 0 4px; }
 .places button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
-.places button[aria-pressed='true'], .picks button[aria-pressed='true'] { position: relative; background: #3b3222; border-color: var(--amber); color: var(--amber); }
+.places button[aria-pressed='true'], .picks button[aria-pressed='true'] { position: relative; }
 [data-mode='checking'] .places { opacity: 0.45; pointer-events: none; }
 
 /* A mission sets its own name, seed and detail, and keeps its own board, so these would only confuse. */
 [data-place='missions'] :is(#name, .files, #scatter, .check:has(#check), label:has(#quality)) { display: none; }
-[data-place='missions'] .controls { column-gap: 0.7rem; }
-[data-place='missions'] .fire { min-width: 8.5rem; padding-inline: 0.8rem; }
-[data-place='missions'] main { grid-template-columns: 82px 250px minmax(0, 1fr) 280px; }
+[data-place='missions'] main { grid-template-columns: 78px 250px minmax(664px, 1fr) minmax(var(--bay), max(430px, 26vw)); }
 
-.mission { border-right: 1px solid var(--edge); }
-.mission > p:first-of-type { color: var(--ink); }
+/* The numbers of this chapter, under a button that opens all of them. */
+.chapter { text-align: left; font-weight: 700; padding-block: 0.15rem; }
+.chapter::after { content: ' ▾'; float: right; }
+.picks:empty { display: none; }
+.mission blockquote { margin: 0; padding: 0.5rem 0.65rem; background: var(--paper); color: var(--paper-ink); font: 400 0.93rem/1.35 var(--type); border-radius: 2px; }
+.mission blockquote footer { margin-top: 0.25rem; font-size: 0.82rem; color: var(--paper-quiet); }
+.brief { color: var(--ink); }
+.issued { font-weight: 700; color: var(--accent); }
+.issued:empty { display: none; }
+.prices summary { cursor: pointer; font-weight: 700; }
+.prices ul { list-style: none; padding: 0.3rem 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.1rem 1rem; }
+.prices li { display: flex; justify-content: space-between; }
+.prices output { font-variant-numeric: tabular-nums; }
 .picks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3rem; }
 .picks button { padding: 0.2rem 0; font-weight: 700; }
-.picks .done:not([aria-pressed='true']) { color: #4fd1c5; border-color: #2f7a73; }
+.picks .done:not([aria-pressed='true']) { color: var(--good); border-color: var(--good); }
 .picks .done::after { content: ' ✓'; font-weight: 500; }
 .goals { list-style: none; padding: 0; display: grid; gap: 0.35rem; }
 .goals li { position: relative; display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: 0.4rem; align-items: baseline; }
 .goals li::before { content: '○'; color: var(--quiet); line-height: 1; }
-.goals .met::before { content: '✓'; color: #4fd1c5; font-weight: 700; }
-.goals .unmet::before { content: '✕'; color: #ff8d74; font-weight: 700; }
-.goals output { color: var(--amber); font-weight: 700; font-variant-numeric: tabular-nums; }
+.goals .met::before { content: '✓'; color: var(--good); font-weight: 700; }
+.goals .unmet::before { content: '✕'; color: var(--bad); font-weight: 700; }
+.goals output { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
 .best { color: var(--quiet); }
 .best:empty, .result:empty { display: none; }
 .result { display: grid; gap: 0.5rem; padding: 0.7rem 0.8rem; background: var(--paper); color: var(--paper-ink); border-radius: 2px; }
-.result strong { font: 700 1.1rem 'Courier Prime', 'Courier New', monospace; }
-.next { background: var(--amber); border-color: var(--amber); color: var(--paper-ink); font-weight: 700; }
-.next:hover:not(:disabled) { background: #ffc676; border-color: #ffc676; }
+.result strong { font: 700 1.1rem var(--type); }
+.result p { font: 400 0.93rem/1.35 var(--type); }
+.result .signed { font-size: 0.82rem; color: var(--paper-quiet); margin-top: -0.35rem; }
+.next { background: var(--lamp); border-color: #8a5410; color: var(--paper-ink); font-weight: 700; }
+.next:hover:not(:disabled) { background: #ffc676; }
 .mission [data-sure] { background: var(--red); border-color: var(--red); color: #fff; }
 .hint { color: var(--quiet); }
+
+.to-file { position: relative; }
+.to-file.unread::after { content: ''; position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--red); border: 2px solid var(--ground); }
+
+/* The case file. */
+.casefile { width: min(54rem, 94vw); height: min(44rem, 88vh); overflow: hidden; }
+.casefile[open] { display: flex; flex-direction: column; gap: 0.6rem; }
+.casefile-body { overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 0 0.6rem 0.3rem 0.1rem; }
+.standing { color: var(--quiet); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.casefile h3 { margin: 0.7rem 0 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.casefile h3 span { font-weight: 500; color: var(--quiet); }
+.casefile ul, .casefile ol { list-style: none; padding: 0; display: grid; gap: 0.35rem; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); }
+.missions button, .letters button { width: 100%; height: 100%; display: grid; text-align: left; gap: 0 0.6rem; padding: 0.4rem 0.65rem; }
+.missions button { grid-template-columns: 1.4rem 1fr auto; align-items: baseline; }
+.missions .number { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.missions .state { color: var(--good); font-weight: 700; }
+.missions [aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.locked, .every { color: var(--quiet); }
+.every { margin-top: 0.9rem; }
+.letters button { background: var(--paper); color: var(--paper-ink); font-family: var(--type); grid-template-columns: 1fr auto; }
+.letters button span { color: var(--paper-quiet); font-size: 0.9rem; }
+.letters .new { grid-area: 1 / 2; color: var(--red); font-weight: 700; }
+.casefile .citations { grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); }
+.citations li { display: grid; align-content: start; gap: 0.1rem; padding: 0.5rem 0.65rem; border: 1px dashed var(--edge); border-radius: 3px; color: var(--quiet); }
+.citations .got { background: var(--paper); color: var(--paper-ink); border-style: solid; }
+.citations .got .when { color: var(--red); font-weight: 700; }
+.casefile .today { background: var(--paper); color: var(--paper-ink); font: 400 0.98rem/1.4 var(--type); padding: 0.9rem 1rem; border-radius: 2px; display: grid; gap: 0.55rem; }
+.casefile .today h3 { margin: 0; font-size: 1.1rem; }
+.casefile .today ul { list-style: disc; padding-left: 1.3rem; grid-template-columns: 1fr; gap: 0.1rem; }
+.casefile input[type='number'] { width: 7rem; }
+
+.letter { width: min(38rem, 94vw); background: var(--paper); color: var(--paper-ink); font: 400 1.02rem/1.5 var(--type); padding: 1.6rem 1.9rem; border-radius: 2px; }
+.letter[open] { display: grid; gap: 0.8rem; }
+.letter h2 { font: 700 1.25rem var(--type); }
+.letter-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--paper-quiet); font-size: 0.9rem; border-bottom: 1px solid currentColor; padding-bottom: 0.4rem; }
+.letter .signed { font-weight: 700; }
+
+/* Once it is done, the answer takes the place of the question. */
+.result:not(:empty) ~ :is(blockquote, .brief, .issued) { display: none; }
+
+/* Citations come down over the top corner of the board, clear of the goals, the report and the replay bar. */
+.slips { position: absolute; left: 0.8rem; top: 0.8rem; display: grid; gap: 0.5rem; z-index: 5; pointer-events: none; }
+.slip { pointer-events: auto; width: 17rem; display: grid; text-align: left; background: var(--paper); color: var(--paper-ink); font: 400 0.9rem/1.35 var(--type); padding: 0.6rem 0.8rem; border: 0; border-left: 5px solid var(--red); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: slip 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.slip strong { font-size: 1.05rem; }
+/* While somebody is drawing, the pointer goes through to the board. */
+body:not([data-mode='done']) .slip { pointer-events: none; opacity: 0.6; }
+@keyframes slip { from { transform: translateY(-1.5rem); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .slip { animation: none; } }
 
 .marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-width: 0.7; }
 .marks .outline { stroke: var(--ink); }
 .marks .ghost { stroke: #fff; stroke-dasharray: 2.4 1.8; paint-order: stroke; }
 /* Hints are about drawing, so they step aside for the shot. */
-:is([data-mode='shot'], [data-mode='done']) :is(.marks .ghost, .hint) { display: none; }
+:is([data-mode='counting'], [data-mode='shot'], [data-mode='done']) :is(.marks .ghost, .hint) { display: none; }
 
-@media (max-width: 1240px) {
-  [data-place='missions'] main { grid-template-columns: 82px 220px minmax(0, 1fr) 260px; }
+@media (max-width: 1300px) {
+  [data-place='missions'] main { grid-template-columns: 78px 210px minmax(0, 1fr) 320px; }
 }
-@media (max-width: 1020px) {
-  [data-place='missions'] main { grid-template-columns: 82px minmax(0, 1fr); }
-  .mission { grid-column: 1 / -1; order: -1; border-right: 0; border-bottom: 1px solid var(--edge); }
+@media (max-width: 1060px) {
+  [data-place='missions'] main { grid-template-columns: 78px minmax(0, 1fr); }
+  .mission { grid-column: 1 / -1; order: -1; }
 }
 @media (max-width: 700px) {
   [data-place='missions'] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
 }
+
+/* The way out of being stuck stays in sight, however long the mission is. */
+.help { position: sticky; bottom: -0.75rem; margin: 0 -0.95rem; padding: 0.5rem 0.95rem; background: var(--ground); box-shadow: 0 -8px 8px -6px var(--ground); }

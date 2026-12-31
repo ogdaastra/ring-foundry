@@ -1,5 +1,5 @@
 import { BOARD, type Design } from '../sim/board';
-import { MAT, type MaterialName } from '../sim/materials';
+import { MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 import type { ShotResult } from '../sim/sim';
 
 /** Half the width of the crate in the last mission, in cells. */
@@ -22,6 +22,8 @@ export interface Goal {
   most?: number;
   /** Decimal places shown. The number is judged as shown, so 0.996 counts as 1.00. */
   places?: number;
+  /** Words that advice may not use while this goal is asked for, so the shot report never argues with the mission. */
+  avoid?: string[];
   /** Set when the number itself says nothing useful to the player. */
   quiet?: boolean;
 }
@@ -42,6 +44,81 @@ export const notCore = (design: Design) => design.cells.reduce((n, id) => n + +(
 
 /** The highest average squeeze the core reached. */
 export const bestSqueeze = (shot: ShotResult) => shot.readings.reduce((most, r) => Math.max(most, r.squeeze), 0);
+
+/** The highest chain reading of the shot. */
+export const bestChain = (shot: ShotResult) => shot.readings.reduce((most, r) => Math.max(most, r.chain), 0);
+
+/** What the comptroller charges for one cell, in crowns. */
+export const PRICES: Record<MaterialName, number> = {
+  core: 10, shell: 3, mirror: 5, charge: 1, fuel: 12, sponge: 4, foam: 1,
+  wax: 2, clay: 2, bell: 8, echo: 6, lens: 7, hush: 3, lantern: 9, lode: 8,
+};
+export const SPARK_PRICE = 40;
+
+export function cost({ cells, sparks }: Design): number {
+  const each = [0];
+  for (const name of MATERIAL_NAMES) each[MAT[name]] = PRICES[name];
+  return cells.reduce((n, id) => n + each[id], sparks.length * SPARK_PRICE);
+}
+
+export function weight({ cells }: Design): number {
+  const each = [0];
+  for (const name of MATERIAL_NAMES) each[MAT[name]] = MATERIALS[name].density;
+  return cells.reduce((n, id) => n + each[id], 0);
+}
+
+/** How far the drawing reaches from the centre of the board, in cells. */
+export function reach({ cells, sparks }: Design): number {
+  let far = 0;
+  const c = BOARD / 2;
+  cells.forEach((id, i) => { if (id) far = Math.max(far, Math.hypot((i % BOARD) + 0.5 - c, Math.floor(i / BOARD) + 0.5 - c)); });
+  for (const [x, y] of sparks) far = Math.max(far, Math.hypot(x - c, y - c));
+  return far;
+}
+
+/** The empty distance between the nearest pieces of two materials. Unknown when either is missing. */
+export function gap({ cells }: Design, a: MaterialName, b: MaterialName): number | undefined {
+  const where = (name: MaterialName) => {
+    const at: number[] = [];
+    cells.forEach((id, i) => { if (id === MAT[name]) at.push(i % BOARD, Math.floor(i / BOARD)); });
+    return at;
+  };
+  const [one, two] = [where(a), where(b)];
+  let least = Infinity;
+  for (let i = 0; i < one.length; i += 2) {
+    for (let j = 0; j < two.length; j += 2) least = Math.min(least, (one[i] - two[j]) ** 2 + (one[i + 1] - two[j + 1]) ** 2);
+  }
+  return least === Infinity ? undefined : Math.sqrt(least) - 1;
+}
+
+/** The highest value of one reading during the shot. */
+export const highest = (shot: ShotResult, key: 'glow' | 'set' | 'ringing' | 'melted') => shot.readings.reduce((most, r) => Math.max(most, r[key]), 0);
+
+/** When the lanterns were first half full. Zero if they never were. */
+export const litAt = (shot: ShotResult) => shot.readings.find((r) => r.glow >= 0.5)?.time ?? 0;
+
+export interface Box { x: number; y: number; w: number; h: number }
+
+/** Cells and sparks inside a box, measured from the centre of the board. */
+export function inside({ cells, sparks }: Design, { x, y, w, h }: Box): number {
+  const c = BOARD / 2;
+  const hit = (px: number, py: number) => px >= x && px < x + w && py >= y && py < y + h;
+  let n = sparks.filter(([px, py]) => hit(px - c, py - c)).length;
+  for (let row = Math.max(0, c + y); row < Math.min(BOARD, c + y + h); row++) {
+    for (let col = Math.max(0, c + x); col < Math.min(BOARD, c + x + w); col++) n += +(cells[row * BOARD + col] !== 0);
+  }
+  return n;
+}
+
+/** Cells right of the middle that differ from another drawing, and sparks there that were moved, added or lost. */
+export function changedOnRight(design: Design, from: Design): number {
+  const c = BOARD / 2;
+  let n = 0;
+  design.cells.forEach((id, i) => { if (i % BOARD >= c && id !== from.cells[i]) n++; });
+  const right = (d: Design) => new Set(d.sparks.filter(([x]) => x > c).map((s) => s.join()));
+  const [now, before] = [right(design), right(from)];
+  return n + [...now].filter((s) => !before.has(s)).length + [...before].filter((s) => !now.has(s)).length;
+}
 
 /** Cells and sparks outside the crate. */
 export function outsideCrate({ cells, sparks }: Design): number {

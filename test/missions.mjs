@@ -1,4 +1,4 @@
-// Plays every mission on the real page with the mouse. Each one must fail as it starts,
+// Plays the first chapter on the real page with the mouse. Each one must fail as it starts,
 // pass with the move its hint describes, and have an extra goal that can be reached.
 import { serve } from './serve.mjs';
 
@@ -17,7 +17,9 @@ try {
   const goals = () => page.locator('.goals').first().locator('li').evaluateAll((all) => all.map((li) => li.className));
   const extra = () => page.locator('.goals').nth(1).locator('li').getAttribute('class');
   const values = () => page.locator('.goals li').evaluateAll((all) => all.map((li) => li.querySelector('output')?.textContent ?? '').join(' '));
-  const passed = async () => (await goals()).every((c) => c === 'met') && await page.getByText(/Mission done|All five done/).isVisible();
+  const passed = async () => (await goals()).every((c) => c === 'met') && await page.getByText('Mission done').isVisible();
+  /** The first visit to a chapter opens its letter. */
+  const fileLetter = async () => { const b = button('Put it in the file'); if (await b.isVisible()) await b.click(); };
   /** Waits until the simulation has read the drawing at rest. */
   const settled = () => page.waitForFunction(() => /grows above|start early/.test(document.getElementById('rest-note').textContent));
   const drag = async (material, tool, from, to) => {
@@ -43,15 +45,19 @@ try {
   };
   const back = async () => { await page.click('#fire'); await settled(); };
   const go = async (n) => { await page.locator('.picks button').nth(n - 1).click(); await settled(); };
+  const swatches = () => page.locator('#palette button:visible').allInnerTexts();
   const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth);
 
   await page.waitForFunction(() => !document.getElementById('fire').disabled);
   check('a first visit opens the sandbox', await page.locator('.mission').isHidden() && await page.locator('#name').isVisible());
   await page.selectOption('#speed', '6');
   await button('Missions').click();
+  check('the first mission comes with a letter', await page.locator('dialog.letter').isVisible());
+  await fileLetter();
   await settled();
   check('missions begin with the first', await page.locator('.mission h2').innerText() === '1. Chain');
 
+  check('the first mission only has the first materials', (await swatches()).join() === 'Core,Shell,Charge,Erase', (await swatches()).join());
   if (wanted(1)) {
     check('1 starts unfinished', !await passed(), await values());
     check('1 fits on a 1366 by 768 screen', await fits());
@@ -96,6 +102,7 @@ try {
     await look(`${n}-done`);
     await back();
     await better();
+    await look(`${n}-better`);
     await fire();
     check(`${n} has a reachable extra`, await passed() && await extra() === 'met', await values());
     await back();
@@ -135,14 +142,75 @@ try {
     await sparks(16);
   });
 
+  if (!only.length) {
+    check('finishing the chapter brings a letter and opens the next chapter', await page.getByRole('button', { name: /unread|Case file/ }).getAttribute('title') === '2 unread letters');
+    await go(5);
+    await fire();
+    await button('Read the letter from Tobias Wren').click();
+    check('the letter opens', await page.locator('dialog.letter').getByText('The drawing cabinet').isVisible());
+    await look('letter');
+    await fileLetter();
+    await button('Next: The bill').click();
+    check('the next chapter starts with its own letter', await page.locator('dialog.letter').getByText('Regarding money').isVisible());
+    await fileLetter();
+    await settled();
+    check('its missions have the next numbers', await page.locator('.mission h2').innerText() === '6. The bill' && (await page.locator('.picks button').allInnerTexts()).join() === '6,7,8,9,10');
+    check('foam has been issued by now', (await swatches()).includes('Foam') && !(await swatches()).includes('Fuel'));
+    await button('Case file').click();
+    check('the case file counts five missions, all with the extra', /5 of \d+ missions done, 5 with the extra goal/.test(await page.locator('.standing').innerText()));
+    check('a later chapter is still shut', await page.getByText('Opens after 3 missions in “The audit”.').isVisible());
+    await look('casefile');
+    await button('Citations').click();
+    check('citations were earned on the way', await page.locator('.citations .got').count() >= 3, (await page.locator('.citations .got strong').allInnerTexts()).join(', '));
+    await look('citations');
+    await button('Orders').click();
+    await look('orders');
+    await button('Take this order').click();
+    await settled();
+    check('the order of the day opens with every material', /^Order of/.test(await page.locator('.mission h2').innerText()) && (await swatches()).includes('Sponge'));
+    await ring('Sponge', 60, 70);
+    await settled();
+    const mark = await page.evaluate(() => window.ringFoundry.toFile(window.ringFoundry.game.design()).cells);
+    await look('order');
+    await page.reload();
+    await settled();
+    check('a reload comes back to the order and its board', /^Order of/.test(await page.locator('.mission h2').innerText())
+      && await page.evaluate(() => window.ringFoundry.toFile(window.ringFoundry.game.design()).cells) === mark);
+    await page.selectOption('#speed', '6');
+    await button('Case file').click();
+    await button('Orders').click();
+    await page.getByLabel(/^Order number/).fill('7');
+    await button('Open this order').click();
+    await settled();
+    check('another order starts from its own board', await page.locator('.mission h2').innerText() === 'Order 7'
+      && await page.evaluate(() => window.ringFoundry.toFile(window.ringFoundry.game.design()).cells) !== mark);
+    // Fill it with the design it was built round.
+    await page.evaluate(() => {
+      const { ringDesign, editor, orderById } = window.ringFoundry;
+      const { sparks, layers } = orderById('order-7').answer;
+      const { cells, sparks: at } = ringDesign('x', sparks, layers);
+      editor.apply({ cells, sparks: at });
+    });
+    await settled();
+    await fire();
+    check('an order can be filled', await page.getByText('Order filled').isVisible(), await values());
+    await look('order-filled');
+    await back();
+    await button('Case file').click();
+    await button('Missions').last().click();
+    await page.locator('.missions button').first().click();
+    await settled();
+  }
+
   // Leaving, starting over and shared links.
   await go(3);
-  await ring('Sponge', 60, 70);
+  await ring('Shell', 60, 70);
   await settled();
   const board = () => page.evaluate(() => window.ringFoundry.toFile(window.ringFoundry.game.design()));
   const mine = await board();
   await button('Sandbox').click();
   await page.waitForFunction(() => document.querySelector('.mission').hidden);
+  check('the sandbox has every material', (await swatches()).length === await page.evaluate(() => Object.keys(window.ringFoundry.MATERIALS).length) + 1);
   check('the sandbox still has the player\'s own design', await page.locator('#name').inputValue() === 'Even squeeze' && (await board()).cells !== mine.cells);
   await button('Designs').click();
   await page.waitForSelector('[data-list=starters] li');
@@ -151,8 +219,11 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.getElementById('name').value);
   check('a reload stays in the sandbox', await page.locator('.mission').isHidden());
-  await button('Missions').click();
-  await go(3);
+  await button('Missions').click(); // Goes to the next one to do, which may be in another chapter.
+  await fileLetter();
+  await button('Case file').click();
+  await page.locator('.missions button').nth(2).click();
+  await settled();
   check('the mission kept its board', (await board()).cells === mine.cells);
   await button('Start over').click();
   check('starting over asks once more', (await board()).cells === mine.cells);

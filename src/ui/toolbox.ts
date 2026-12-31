@@ -1,7 +1,7 @@
 import type { Editor } from '../draw/editor';
 import { swatch } from '../draw/paint';
 import type { Mirror, Tool } from '../draw/strokes';
-import { MAT, MATERIALS, MATERIAL_NAMES } from '../sim/materials';
+import { MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
   { id: 'ring', label: 'Ring', key: 'r', how: 'Press where the ring starts and drag to where it ends. Rings always share the centre of the board.',
@@ -19,6 +19,9 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }
 
 const ERASE = 'Clears cells with any tool. The right mouse button does this too.';
 
+/** The materials and tools on hand. Missions issue them bit by bit, and the sandbox has them all. */
+export interface Kit { materials: MaterialName[]; tools: Tool[] }
+
 /** The tool strip, the palette and the options for the tool in use. */
 export class Toolbox {
   private tools = new Map<Tool, HTMLButtonElement>();
@@ -28,6 +31,8 @@ export class Toolbox {
   private only = document.getElementById('only') as HTMLInputElement;
   /** What to go back to when a material is picked while placing sparks. */
   private drawingTool: Tool = 'ring';
+  private kit: Kit | null = null;
+  private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });
 
   constructor(private editor: Editor) {
     for (const t of TOOLS) {
@@ -36,12 +41,13 @@ export class Toolbox {
     }
     document.getElementById('tools')!.append(...this.tools.values());
     MATERIAL_NAMES.forEach((name, i) => {
-      const b = this.button('', MATERIALS[name].label, `${MATERIALS[name].label} (${i + 1})`, () => this.take(MAT[name]));
+      const b = this.button('', MATERIALS[name].label, i < 9 ? `${MATERIALS[name].label} (${i + 1})` : MATERIALS[name].label, () => this.take(MAT[name]));
       b.prepend(swatch(MAT[name]));
       this.swatches.set(MAT[name], b);
     });
     this.swatches.set(0, this.button('<i></i>', 'Erase', 'Erase (E)', () => this.take(0)));
     document.getElementById('palette')!.append(...this.swatches.values());
+    document.getElementById('palette')!.after(this.stores);
     const { settings } = editor;
     this.size.oninput = () => editor.resizeBrush(+this.size.value - settings.size);
     this.mirror.onchange = () => { settings.mirror = +this.mirror.value as Mirror; this.show(); };
@@ -60,12 +66,32 @@ export class Toolbox {
     return b;
   }
 
+  /** Hides what a mission has not issued yet. Null shows everything. */
+  limit(kit: Kit | null) {
+    this.kit = kit;
+    for (const [id, b] of this.tools) b.hidden = !this.hasTool(id);
+    for (const [id, b] of this.swatches) b.hidden = !this.hasMaterial(id);
+    const more = MATERIAL_NAMES.filter((n) => !this.hasMaterial(MAT[n])).length;
+    this.stores.hidden = !more;
+    this.stores.textContent = `${more} more ${more === 1 ? 'material is' : 'materials are'} still in the stores. Missions issue them.`;
+    const { settings } = this.editor;
+    if (!this.hasMaterial(settings.material)) settings.material = MAT.core;
+    if (!this.hasTool(this.drawingTool)) this.drawingTool = 'ring';
+    if (!this.hasTool(settings.tool)) settings.tool = this.drawingTool;
+    this.show();
+  }
+
+  private hasTool(tool: Tool) { return !this.kit || this.kit.tools.includes(tool); }
+  private hasMaterial(id: number) { return !id || !this.kit || this.kit.materials.some((n) => MAT[n] === id); }
+
   private use(tool: Tool) {
+    if (!this.hasTool(tool)) return;
     this.editor.settings.tool = tool;
     this.show();
   }
 
   private take(material: number) {
+    if (!this.hasMaterial(material)) return;
     const { settings } = this.editor;
     settings.material = material;
     if (settings.tool === 'spark' && material) settings.tool = this.drawingTool;

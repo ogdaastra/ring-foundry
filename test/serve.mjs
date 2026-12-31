@@ -10,15 +10,16 @@ export async function serve() {
   await new Promise((r) => server.once('listening', r));
   const browser = await chromium.launch({
     ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }),
-    args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'],
+    args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-unsafe-swiftshader'],
   });
   let failed = 0;
   return {
     browser,
     url: `http://127.0.0.1:${server.address().port}/`,
     check(name, ok, detail = '') { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${detail}`); },
-    /** Collects page errors, which every test expects to be none. */
+    /** Collects page errors, which every test expects to be none. Also skips the welcome, which test/whole.mjs looks at. */
     watch(page) {
+      page.addInitScript(() => { try { localStorage.setItem('ring-foundry-welcome', '1'); } catch { /* Blocked. */ } });
       const problems = [];
       page.on('pageerror', (e) => problems.push(e.message));
       page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });

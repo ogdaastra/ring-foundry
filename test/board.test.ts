@@ -53,8 +53,9 @@ describe('board', () => {
 });
 
 describe('report', () => {
-  const shot = (over: object) => ({ steps: 1, time: 1, score: 0, coreShare: 0, fuelShare: 0,
-    readings: [{ time: 1, dt: 1, chain: 0.9, level: -20, coreBurned: 0, fuelBurned: 0, squeeze: 1.1, peakSqueeze: 1, x: 128, y: 128, fastest: 1, alive: 1 }], ...over });
+  const shot = (over: object) => ({ steps: 1, time: 1, score: 0, coreShare: 0, fuelShare: 0, glow: 0, bestGlow: 0,
+    readings: [{ time: 1, dt: 1, chain: 0.9, level: -20, coreBurned: 0, fuelBurned: 0, squeeze: 1.1, peakSqueeze: 1, x: 128, y: 128, fastest: 1, alive: 1,
+      melted: 0, set: 0, released: 0, ringing: 0, glow: 0, heard: 0, hum: 0 }], ...over });
   it('blames an uneven push when one spark is used', () => {
     const d = byId('lopsided');
     expect(arrival(boardOf(d)).gap).toBeGreaterThan(20);

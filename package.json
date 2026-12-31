@@ -9,12 +9,19 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
+    "test:hum": "node test/hum.mjs",
     "test:gpu": "node test/gpu.mjs",
     "test:drawing": "node test/drawing.mjs",
     "test:share": "node test/share.mjs",
-    "test:missions": "node test/missions.mjs"
+    "test:effects": "node test/effects.mjs",
+    "test:missions": "node test/missions.mjs",
+    "test:rooms": "node test/rooms.mjs",
+    "test:campaign": "node test/campaign.mjs",
+    "test:console": "node test/console.mjs",
+    "test:whole": "node test/whole.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
@@ -24,6 +31,7 @@
   },
   "dependencies": {
     "@fontsource/courier-prime": "^6.0.1",
-    "@fontsource/saira-semi-condensed": "^6.0.1"
+    "@fontsource/national-park": "^6.0.2",
+    "three": "^0.188.0"
   }
 }
