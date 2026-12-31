@@ -50,7 +50,7 @@
       <canvas id="board" aria-label="The shot seen from above"></canvas>
       <canvas id="draft" tabindex="0" role="application" aria-label="Drawing board" aria-describedby="keys"></canvas>
       <p class="start" id="start" hidden>Drag outward from the centre to draw a ring of core.</p>
-      <div class="countdown" id="countdown" hidden><output id="count-left"></output><p id="count-call" role="status"></p></div>
+      <div class="countdown" id="countdown" hidden><i class="sweep"></i><output id="count-left"></output><p id="count-call" role="status"></p></div>
       <div class="replay" id="replay"></div>
       <p class="hidden" id="said" role="status"></p>
     </div>
@@ -80,9 +80,7 @@
     <label class="wide" id="mirror-row">Mirror <select id="mirror"><option value="1">Off</option><option value="2">Left and right</option><option value="4">Four ways</option><option value="8">Eight ways</option></select></label>
     <label class="tick" id="only-row"><input type="checkbox" id="only"> Only fill empty space</label>
     <div class="rest">
-      <div class="bench-meters" id="bench-meters">
-        <div class="meter"><div><span>Chain at rest</span><output id="rest-chain">0.00</output></div></div>
-      </div>
+      <div class="bench-meters" id="bench-meters"></div>
       <p id="rest-note"></p>
       <ul id="checks"></ul>
     </div>
@@ -102,7 +100,7 @@
     <article class="report" id="report" aria-live="polite"></article>
     <div class="after row" id="after">
       <button type="button" id="report-open">Full report</button>
-      <button type="button" id="compare-open">Compare</button>
+      <button type="button" id="compare-open">Compare shots</button>
     </div>
   </section>
 </main>
@@ -124,6 +122,16 @@
   <p id="share-long" hidden></p>
   <p id="share-said" role="status"></p>
 </dialog>
+<dialog id="log" class="wide-window" aria-labelledby="log-title">
+  <div class="library-head"><h2 id="log-title">Shot log</h2><button type="button" class="close">Close</button></div>
+  <div class="log-body"><ol class="log-list" aria-label="Shots, newest first"></ol><div class="log-compare"></div></div>
+</dialog>
+
+<dialog id="test-report" aria-label="Test report">
+  <div class="library-head"><button type="button" class="print">Print</button><button type="button" class="close">Close</button></div>
+  <div class="sheet-place"></div>
+</dialog>
+
 <dialog id="settings" class="small" aria-labelledby="settings-title">
   <div class="library-head"><h2 id="settings-title">Settings</h2><button type="button" class="close">Close</button></div>
   <div class="fields">
