@@ -8,6 +8,8 @@ import { Countdown } from './console/countdown';
 import { bind, prefs } from './console/prefs';
 import { Air } from './fx/air';
 import { Recorder } from './fx/recorder';
+import { Screen, hazeOf } from './fx/screen';
+import { Timeline } from './fx/timeline';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
@@ -398,6 +400,6 @@ $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
 $<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-Object.assign(window, { ringFoundry: { Simulator, Air, Recorder, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
+Object.assign(window, { ringFoundry: { Simulator, Air, Recorder, Screen, Timeline, hazeOf, scoreOf, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.
 if (location.hash !== '#lab') start();

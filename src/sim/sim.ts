@@ -54,6 +54,8 @@ export interface Look {
   particles?: boolean;
   /** Draws each particle where it was this long ago, for frames between two steps. */
   back?: number;
+  /** 1 fades spread-out material, for pictures that show it as smoke instead. */
+  thin?: number;
 }
 
 type Usage = 'storage' | 'read-only-storage' | 'uniform';
@@ -372,10 +374,10 @@ export class Simulator {
   }
 
   /** Adds the shot to an open render pass. Call canPaint for the format first. */
-  paint(pass: GPURenderPassEncoder, format: GPUTextureFormat, { mode, zoom, haze, light = 1, particles = true, back = 0 }: Look) {
+  paint(pass: GPURenderPassEncoder, format: GPUTextureFormat, { mode, zoom, haze, light = 1, particles = true, back = 0, thin = 0 }: Look) {
     const modes: Record<ViewMode, number> = { material: 0, heat: 1, squeeze: 2, hum: 3 };
     const painter = this.painters.get(format)!;
-    this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze, back, 0, 0, 0]));
+    this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze, back, thin, 0, 0]));
     const layer = (p: Painter, vertices: number, instances = 1) => {
       pass.setPipeline(p.pipeline);
       pass.setBindGroup(0, p.group);

@@ -5,6 +5,10 @@ import { FRAME_WORDS, finishWGSL, growWGSL, opticsWGSL, plateWGSL, shrinkWGSL, s
 const RICH: GPUTextureFormat = 'rgba16float';
 const LEVELS = 6;
 
+/** How bright the chain haze is. It floods the picture when the reaction runs away. */
+export const hazeOf = (level: number, calm = 1) =>
+  0.3 + 0.5 * Math.max(0, Math.min(1, (level + 26) / 26)) + 1.6 * calm * Math.exp(Math.min(0.8, level) - 0.8);
+
 export interface Picture {
   look: Look;
   /** `shock` shows only the air. `data` is flat colour with no effects. */
@@ -135,7 +139,7 @@ export class Screen {
     };
 
     const shot = begin([t.shot]);
-    sim.paint(shot, RICH, p.look);
+    sim.paint(shot, RICH, { ...p.look, thin: full ? 1 : 0 });
     if (full && sim.particleCount) {
       shot.setBlendConstant([1, 1, 1, 1]);
       shot.setPipeline(pipes.sparks);
