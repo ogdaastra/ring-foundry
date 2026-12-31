@@ -48,8 +48,9 @@
 .plaque dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .plaque .row { padding: 0.6rem 1.1rem; border-top: 1px solid var(--edge); gap: 0.5rem; }
 .museum-desk { position: absolute; left: 50%; bottom: 0.9rem; transform: translateX(-50%); padding: 0.5rem 0.6rem; display: flex; align-items: center; gap: 0.5rem; max-width: calc(100vw - 1.8rem); }
-.museum-desk select { max-width: min(22rem, 46vw); text-overflow: ellipsis; }
-.museum-near { position: absolute; left: 50%; bottom: 5rem; transform: translateX(-50%); padding: 0.45rem 0.9rem; max-width: calc(100vw - 2rem); }
+.museum-desk button { white-space: nowrap; }
+.museum-desk select { flex: 0 1 auto; min-width: 0; max-width: min(22rem, 46vw); text-overflow: ellipsis; }
+.museum-near { position: absolute; left: 50%; bottom: 5.4rem; transform: translateX(-50%); padding: 0.45rem 0.9rem; max-width: calc(100vw - 2rem); }
 .museum-help { position: absolute; left: 0.9rem; bottom: 5rem; padding: 0.6rem 0.8rem; max-width: 19rem; color: var(--quiet); }
 .catalogue { position: absolute; inset: 0; overflow: auto; background: #101513; z-index: 4; }
 .catalogue > div { max-width: 46rem; margin: 0 auto; padding: 1.2rem 1.2rem 4rem; display: grid; gap: 0.8rem; }

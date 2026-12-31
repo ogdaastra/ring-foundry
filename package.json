@@ -12,7 +12,8 @@
     "test:gpu": "node test/gpu.mjs",
     "test:drawing": "node test/drawing.mjs",
     "test:share": "node test/share.mjs",
-    "test:missions": "node test/missions.mjs"
+    "test:missions": "node test/missions.mjs",
+    "test:rooms": "node test/rooms.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

@@ -1,4 +1,4 @@
-import { BALL, NR, NZ } from './plume';
+import { NR, NZ } from './plume';
 
 /** Cloud seen through its slice. The slice is spun round the axis, then ruffled so it does not look turned on a lathe. */
 export const cloudVertex = /* glsl */`
@@ -257,5 +257,3 @@ void main() {
   if (a < 0.003) discard;
   result = vec4(vTint.rgb * a, a);
 }`;
-
-export const CLOUD_BALL = BALL;

@@ -67,9 +67,10 @@ export function readRecords(text: string | null): ShotRecord[] {
 /** Best shot of each different drawing, best first. */
 export function bestDesigns(records: readonly ShotRecord[], count: number): ShotRecord[] {
   const seen = new Set<string>();
+  const drawing = (r: ShotRecord) => `${r.file.cells} ${JSON.stringify(r.file.sparks)}`;
   return [...records]
     .sort((a, b) => b.outcome.score - a.outcome.score || b.fired - a.fired)
-    .filter((r) => r.outcome.score >= 0.1 && !seen.has(r.file.cells) && seen.add(r.file.cells))
+    .filter((r) => r.outcome.score >= 0.1 && !seen.has(drawing(r)) && seen.add(drawing(r)))
     .slice(0, count);
 }
 
