@@ -1,8 +1,8 @@
 /** Choices about the console itself, kept in this browser. Nothing here can change a shot. */
-export interface Prefs { lights: 'auto' | 'on' | 'off'; count: 'off' | 'short' | 'full' }
+export interface Prefs { lights: 'auto' | 'on' | 'off'; count: 'off' | 'short' | 'full'; ends: 'hand' | 'self' }
 
 const KEY = 'ring-foundry-console';
-const START: Prefs = { lights: 'auto', count: 'short' };
+const START: Prefs = { lights: 'auto', count: 'short', ends: 'hand' };
 
 export const prefs: Prefs = (() => {
   try { return { ...START, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs> }; } catch { return { ...START }; }

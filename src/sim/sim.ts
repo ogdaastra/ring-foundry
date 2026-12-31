@@ -103,6 +103,8 @@ export class Simulator {
   private set: ParticleSet = { data: new Float32Array(0), count: 0, coreCount: 0, fuelCount: 0 };
   private quality: Quality = 'high';
   private holding = true;
+  /** Whether the shot now running goes on until it is stopped. */
+  endless = false;
   /** Bumped on every load, so late readbacks from an earlier design are dropped. */
   private generation = 0;
 
@@ -271,13 +273,14 @@ export class Simulator {
     this.reset(true);
   }
 
-  private reset(hold: boolean) {
+  private reset(hold: boolean, endless = false) {
+    this.endless = endless;
     this.holding = hold;
     const params = new ArrayBuffer(48);
     new Uint32Array(params, 0, 1)[0] = this.set.count;
     new Float32Array(params).set([
       PARTICLES_PER_CELL[this.quality], this.set.coreCount, this.set.fuelCount, TUNING.dtMax,
-      TUNING.chainTime, TUNING.startLevel, TUNING.endTime, TUNING.burstTime, hold ? 1 : 0, TUNING.cooling, this.deep ? 1 : 0,
+      TUNING.chainTime, TUNING.startLevel, endless ? 1e9 : TUNING.endTime, TUNING.burstTime, hold ? 1 : 0, TUNING.cooling, this.deep ? 1 : 0,
     ], 1);
     this.device.queue.writeBuffer(this.buf.params, 0, params);
     this.device.queue.writeBuffer(this.buf.globals, 0, new Float32Array([0, 0.05, TUNING.startLevel, 0]));
@@ -295,8 +298,8 @@ export class Simulator {
     return gen === this.generation ? new Float32Array(g)[3] : NaN;
   }
 
-  /** Releases a loaded design. Call after chainAtRest so the reaction field is settled. */
-  fire() { this.reset(false); }
+  /** Releases a loaded design. Call after chainAtRest so the reaction field is settled. An endless shot never ends by itself. */
+  fire(endless = false) { this.reset(false, endless); }
 
   /** Queues some steps. Steps after the shot ends do nothing. */
   encodeSteps(count: number, follow = true) {
@@ -355,7 +358,7 @@ export class Simulator {
     return copy;
   }
 
-  /** Reads progress plus any log rows after `from`. Returns null if the design changed meanwhile. */
+  /** Reads progress plus log rows after `from`, up to where the log starts over. Returns null if the design changed meanwhile. */
   async progress(from: number): Promise<{ steps: number; done: boolean; rows: Reading[] } | null> {
     const gen = this.generation;
     const g = await this.readBuffer(this.buf.globals, 32);
@@ -363,8 +366,10 @@ export class Simulator {
     const words = new Uint32Array(g);
     const steps = words[7];
     const rows: Reading[] = [];
-    if (steps > from) {
-      const raw = new Float32Array(await this.readBuffer(this.buf.log, (steps - from) * LOG_ROW, from * LOG_ROW));
+    const row = from % W.MAX_STEPS;
+    const count = Math.min(steps - from, W.MAX_STEPS - row);
+    if (count > 0) {
+      const raw = new Float32Array(await this.readBuffer(this.buf.log, count * LOG_ROW, row * LOG_ROW));
       if (gen !== this.generation) return null;
       for (let o = 0; o < raw.length; o += LOG_FLOATS) {
         const [time, dt, chain, level, coreBurned, fuelBurned, squeeze, peakSqueeze, x, y, fastest, alive] = raw.subarray(o, o + 12);
@@ -375,7 +380,7 @@ export class Simulator {
           glow: share(glow, 'lantern'), heard: share(heard, 'lantern'), hum, ...(this.deep ? this.deepReading(raw.subarray(o + 20, o + LOG_FLOATS)) : {}) });
       }
     }
-    return { steps, done: words[6] === 1, rows };
+    return { steps, done: words[6] === 1 && from + rows.length >= steps, rows };
   }
 
   private deepReading(row: Float32Array): DeepReading {

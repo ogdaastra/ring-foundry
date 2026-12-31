@@ -17,6 +17,7 @@ import { LAYERS } from './pieces';
  */
 export const N = 256;
 export const M = 128;
+/** Longest shot that ends by itself, and how many rows of readings wait to be fetched at once. */
 export const MAX_STEPS = 6000;
 export const SWEEPS = 6;
 /** Totals gathered each step, and vec4f per logged step. */
@@ -517,7 +518,7 @@ fn main() {
   G.level = clamp(G.level + G.dt * growth, P.startLevel, 14.0);
   G.time += G.dt;
 
-  let row = G.step * ${LOG_VECS}u;
+  let row = G.step % MAX_STEPS * ${LOG_VECS}u;
   log[row] = vec4f(G.time, G.dt, G.chain, G.level);
   log[row + 1u] = vec4f(coreBurned, fuelBurned, squeezed / alive, peak);
   log[row + 2u] = vec4f(cx / alive, cy / alive, fastest, alive);
@@ -535,11 +536,13 @@ fn main() {
   G.step += 1u;
 
   // Stop a little after a real burst, or when time runs out on a dud.
+  // An endless shot only stops when it is told to.
+  let endless = P.endTime > 1e8;
   let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
-  if (used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
+  if (!endless && used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
   // With the deep rules, a shot is not over while something solid is still on its way, or while the chain is growing.
   let moving = (take(23u) > 0.02 * f32(P.count) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
-  if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
+  if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || (!endless && G.step >= MAX_STEPS)) { G.done = 1u; }
 
   var dt = min(P.dtMax, select(0.4, 0.6, P.deep == 1.0) / max(fastest, 0.001));
   // Once the reaction is strong enough to matter, follow it closely.

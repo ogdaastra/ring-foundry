@@ -9,6 +9,7 @@ import { bind, prefs } from './console/prefs';
 import { startEffects } from './fx/controls';
 import * as fx from './fx/lab';
 import { effects } from './fx/settings';
+import { REMEMBER } from './fx/recorder';
 import { Show } from './fx/show';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
@@ -64,6 +65,8 @@ let round = 0;
 let away = false;
 /** Words the open mission rules out of any advice. */
 let avoid: readonly string[] = [];
+/** Missions and orders judge a shot when it ends, so theirs always end by themselves. */
+const onMission = () => document.body.dataset.place === 'missions';
 /** Set while a change to the drawing has not reached the simulator yet. */
 let waiting = 0;
 
@@ -237,7 +240,7 @@ async function fire() {
     // Holding the count, or opening another design, has already cleared the board.
     if (!go || mine !== round || !sim) return;
   }
-  sim.fire();
+  sim.fire(!onMission() && prefs.ends === 'hand');
   readings = [];
   owed = 0;
   setMode('shot');
@@ -262,7 +265,8 @@ function finish() {
 }
 
 async function collect() {
-  if (!sim || reading) return;
+  // Past this an endless shot plays on, but its graphs and replay are full.
+  if (!sim || reading || (sim.endless && readings.length >= REMEMBER)) return;
   reading = true;
   const mine = round;
   try {
@@ -285,7 +289,7 @@ function frame(now: number) {
   if (mode === 'shot' && !paused && inFlight < 2) {
     // A long flight with nothing else going on plays faster, until the chain wakes up.
     const last = readings.at(-1);
-    const hurry = last && last.time > 60 && last.level < -12 ? 4 : 1;
+    const hurry = last && last.time > 60 && last.level < -12 && last.alive > 1 && !onMission() ? 3 : 1;
     owed += elapsed * 60 * hurry * +$<HTMLSelectElement>('speed').value;
     const steps = Math.min(Math.floor(owed), 16);
     if (steps > 0) {
@@ -452,6 +456,8 @@ async function start() {
 
 fireButton.onclick = () => {
   if (mode === 'design') fire().catch(broke);
+  // Stopping an endless shot ends it there and reads it out.
+  else if (mode === 'shot' && sim?.endless && readings.length) finish();
   else putOnBoard();
 };
 pauseButton.onclick = () => { if (mode === 'counting') return countdown.now(); paused = !paused; setMode(mode); };
@@ -467,6 +473,7 @@ for (const id of ['settings']) {
   box.onclick = (e) => { if (e.target === box || (e.target as Element).closest('.close')) box.close(); };
 }
 bind('count', $<HTMLSelectElement>('count'));
+bind('ends', $<HTMLSelectElement>('ends'));
 bind('lights', $<HTMLSelectElement>('lights'), showLights);
 $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze']) $(id).onchange = () => { dirty = true; };
@@ -480,7 +487,7 @@ async function photo() {
   canvas.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
 }
 
-Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
+Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim, readings: () => readings } });
 // test/campaign.mjs judges its shots with the missions' own goals.
 Object.assign((window as unknown as { ringFoundry: object }).ringFoundry, { MAT, BOARD, emptyDesign, MISSIONS, passes, orderById, measure, CITATIONS });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.

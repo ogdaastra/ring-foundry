@@ -162,8 +162,8 @@ export function explain(board: Board, rest: number, shot: ShotResult): Report {
 
 function explainCore(board: Board, rest: number, shot: ShotResult): Report {
   const has = (name: MaterialName) => board.cells.includes(MAT[name]);
-  const chain = Math.max(0, ...shot.readings.map((r) => r.chain));
-  const squeeze = Math.max(0, ...shot.readings.map((r) => r.squeeze));
+  const chain = shot.readings.reduce((n, r) => Math.max(n, r.chain), 0);
+  const squeeze = shot.readings.reduce((n, r) => Math.max(n, r.squeeze), 0);
   const { gap, cover } = arrival(board);
   const good = shot.score >= 1;
 

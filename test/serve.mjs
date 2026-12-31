@@ -19,7 +19,7 @@ export async function serve() {
     check(name, ok, detail = '') { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${detail}`); },
     /** Collects page errors, which every test expects to be none. Also skips the welcome, which test/whole.mjs looks at. */
     watch(page) {
-      page.addInitScript(() => { try { localStorage.setItem('ring-foundry-welcome', '1'); } catch { /* Blocked. */ } });
+      page.addInitScript(() => { try { localStorage.setItem('ring-foundry-welcome', '1'); if (!localStorage.getItem('ring-foundry-console')) localStorage.setItem('ring-foundry-console', '{"ends":"self"}'); } catch { /* Blocked. */ } });
       const problems = [];
       page.on('pageerror', (e) => problems.push(e.message));
       page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });

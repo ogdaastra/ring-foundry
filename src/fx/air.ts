@@ -172,11 +172,12 @@ fn hear(x: i32, y: i32) -> f32 {
 
 @compute @workgroup_size(1)
 fn main() {
-  if (G.done == 1u || G.step >= ${MAX_STEPS}u) { return; }
+  if (G.done == 1u) { return; }
   let mid = A / 2;
   let far = 88;
-  ears[G.step * 2u] = vec4f(hear(mid + far, mid), hear(mid, mid + far), hear(mid - far - 1, mid), hear(mid, mid - far - 1));
-  ears[G.step * 2u + 1u] = vec4f(
+  let row = G.step % ${MAX_STEPS}u * 2u;
+  ears[row] = vec4f(hear(mid + far, mid), hear(mid, mid + far), hear(mid - far - 1, mid), hear(mid, mid - far - 1));
+  ears[row + 1u] = vec4f(
     f32(atomicExchange(&sums[0], 0u)) / 16.0,
     f32(atomicExchange(&sums[1], 0u)) / 256.0,
     f32(atomicExchange(&sums[2], 0u)) / 16.0,
@@ -276,9 +277,11 @@ export class Air {
     return ['gas', 'dust'].map((name) => ({ buffer: buf[`${name}${turn}`], also: buf[`${name}${1 - turn}`], size: buf.gas0.size }));
   }
 
+  /** What was heard from one step to another, or up to where the log starts over. */
   async listen(from: number, to: number): Promise<Ear[]> {
     if (to <= from) return [];
-    const raw = new Float32Array(await this.sim.readBuffer(this.buf.ears, (to - from) * EAR_ROW, from * EAR_ROW));
+    const row = from % MAX_STEPS;
+    const raw = new Float32Array(await this.sim.readBuffer(this.buf.ears, Math.min(to - from, MAX_STEPS - row) * EAR_ROW, row * EAR_ROW));
     const out: Ear[] = [];
     for (let o = 0; o < raw.length; o += 8) {
       const [east, south, west, north, heat, charge, hottest, motion] = raw.subarray(o, o + 8);
