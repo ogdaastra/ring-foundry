@@ -145,12 +145,10 @@ fn noise(p: vec2f) -> f32 {
 fn groove(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }
 /** Height of the plate at a point, in cells from its middle. */
 fn height(p: vec2f) -> f32 {
-  let r = length(p);
   var h = 0.0;
-  // Eight bolted panels, two range rings and a lip near the edge.
+  // Bolted panels, each fifty cells wide.
   let panel = abs(fract(p / 50.0 + 0.5) - 0.5) * 50.0;
   h -= groove(min(panel.x, panel.y), 0.42);
-  h -= 0.6 * groove(r - 92.0, 0.35) + 0.4 * groove(r - 46.0, 0.25);
   let bolt = length(abs(fract(p / 50.0) - 0.5) * 50.0 - 21.0);
   h += 0.9 * (1.0 - smoothstep(1.0, 1.35, bolt)) - 0.5 * groove(bolt - 1.6, 0.3);
   return h + 0.10 * noise(p * vec2f(0.5, 7.0)) + 0.05 * noise(p * 5.0);
@@ -161,11 +159,12 @@ fn fs(in: Out) -> @location(0) vec4f {
   let e = 0.18;
   let h = height(p);
   let n = vec2f(height(p + vec2f(e, 0.0)) - h, height(p + vec2f(0.0, e)) - h) * 0.6;
-  let r = length(p);
-  // Painted marks: ticks around the outer ring and a cross in the middle.
-  let turn = atan2(p.y, p.x) / 6.2831853 * 72.0;
-  let long = select(2.0, 4.0, abs(fract(turn / 6.0 + 0.5) - 0.5) < 0.09);
-  let tick = groove((fract(turn + 0.5) - 0.5) * r * 0.0873, 0.28) * step(86.0 - long, r) * step(r, 86.0);
+  // Painted marks: a ruler along all four sides, longer every ten cells.
+  let q = abs(p);
+  let side = max(q.x, q.y);
+  let along = select(p.x, p.y, q.x > q.y);
+  let long = select(1.6, 3.2, abs(fract(along / 10.0 + 0.5) - 0.5) < 0.05);
+  let tick = groove((fract(along / 2.0 + 0.5) - 0.5) * 2.0, 0.22) * step(98.0 - long, side) * step(side, 98.0);
   let wear = 0.72 + 0.28 * noise(p * 0.09) - 0.22 * noise(p * 0.31 + 9.0) * noise(p * 1.7);
   let paint = tick * (0.55 + 0.45 * step(0.35, noise(p * 2.3)));
   let steel = wear * (0.55 + 0.45 * smoothstep(-1.0, -0.1, h));

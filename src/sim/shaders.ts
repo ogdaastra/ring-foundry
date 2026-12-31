@@ -37,8 +37,9 @@ const HUM_HEAT: f32 = 0.05;
 const SING: f32 = 7.0;
 const PULL: f32 = 0.001;
 const LANTERN_HOT: f32 = 0.5;
-const SMOULDER: f32 = 0.14;
-const SMOULDER_TIME: f32 = 50.0;
+const SMOULDER: f32 = 0.2;
+const SMOULDER_HOT: f32 = 0.55;
+const SMOULDER_TIME: f32 = 150.0;
 const LAYERS: i32 = ${LAYERS};
 const BEAT: f32 = ${BEAT}.0;
 
@@ -249,7 +250,7 @@ ${hum ? `
       let around = listen(p.pv.xy);
       let loud = around.x;
       // Heat creeps toward whatever is next to it, faster in some materials than in others.
-      p.heat += (around.y - p.heat) * (1.0 - exp(-dt * mats[id].g.w));
+      p.heat += (around.y - p.heat) * (1.0 - exp(-dt * mats[id].g.w${deep ? ' * select(1.0, 0.05, id < 3u)' : ''}));
       let kind = u32(mats[id].c.w);
       // Whatever is soaked up from the hum, or lost to thickness, becomes heat.
       p.heat += dt * HUM_HEAT * mats[id].f.y * loud;
@@ -300,7 +301,7 @@ ${deep ? `      // With the deep rules, spent charge only cools once it has room
         p.volume = real;
         let room = smoothstep(2.0, 6.0, p.volume);
         let since = G.time - f32(p.tag >> 16u) / 32.0;
-        p.heat += dt * SMOULDER * p.burned * (1.0 - room) * exp(-max(since, 0.0) / SMOULDER_TIME);
+        p.heat += dt * SMOULDER * p.burned * (1.0 - room) * exp(-max(since, 0.0) / SMOULDER_TIME) * max(1.0 - p.heat / SMOULDER_HOT, 0.0);
         p.heat *= exp(-dt * P.cooling * p.burned * room);
       }
 ` : `      if (id == 4u) { p.heat *= exp(-dt * P.cooling * p.burned); }
@@ -540,7 +541,7 @@ fn main() {
   let moving = take(23u) > 0.02 * f32(P.count) && G.time < 8.0 * P.endTime;
   if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
 
-  var dt = min(P.dtMax, 0.4 / max(fastest, 0.001));
+  var dt = min(P.dtMax, select(0.4, 0.6, P.deep == 1.0) / max(fastest, 0.001));
   // Once the reaction is strong enough to matter, follow it closely.
   if (G.level > -6.0 && growth > 0.0) { dt = min(dt, 0.35 / growth); }
   G.dt = max(dt, 0.0015);

@@ -38,7 +38,7 @@ export const CHAPTER1: Mission[] = [
     marks: [{ shape: 'box', x: -8, y: -15, w: 4, h: 30 }, { shape: 'box', x: 4, y: -15, w: 4, h: 30 }],
     start: slotted('Mission 2: Together', 8, 18),
     after: { from: 'lund', text: 'A small bang, and all ten of my fingers. Best kind of Tuesday.' },
-    issues: { tools: ['brush'] },
+    issues: { tools: ['brush', 'shape', 'line', 'stamp', 'wrap', 'move'] },
   },
   {
     id: 'mirror',

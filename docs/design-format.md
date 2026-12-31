@@ -54,7 +54,7 @@ The bytes are then written as base64url with no padding. The runs must add up to
 | 26 | Coal | 38 | Suncloth |
 | 27 | Tar | 39 | Witness |
 
-Material may only sit within 92 cells of the centre. `fromFile` empties any cell outside that.
+Material may sit anywhere in the middle 200 by 200 cells, which is the part of the board that shows. `fromFile` empties any cell outside that. Until December 2026 the limit was a circle 92 cells from the centre, so an older copy of the game trims the corners of a newer design.
 
 ## Rules for changing it
 

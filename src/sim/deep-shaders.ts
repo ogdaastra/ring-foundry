@@ -49,7 +49,7 @@ export const gridDeepWGSL = common + /* wgsl */ `
 @group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
 @group(0) @binding(5) var<storage, read_write> flow: array<vec2f>;
 @group(0) @binding(4) var<storage, read> G: Globals;
-const RUB: f32 = 0.03;
+const RUB: f32 = 0.0;
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
@@ -153,11 +153,13 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let stretch = 0.5 * max(p.volume / size(id, was) - 1.0, 0.0);
     let worst = max(far, stretch);
     if (worst > d.body.z) { s.z = 1.0 - (1.0 - s.z) * exp(-dt * 4.0 * (worst / d.body.z - 1.0)); }
-    if (far > d.body.y) {
+    // Squeezed hard, a body flows. Otherwise it keeps its shape much better.
+    let limit = d.body.y * (1.0 + 7.0 * smoothstep(0.8, 0.95, p.volume / size(id, was)));
+    if (far > limit) {
       // Bending for good takes effort, and the effort becomes heat.
-      p.heat += min(4.0 * d.body.x * firm(id, was, p.heat, s.z) * d.body.y * (far - d.body.y) / rho0, 0.5);
-      bend *= d.body.y / far;
-      far = d.body.y;
+      p.heat += min(4.0 * d.body.x * firm(id, was, p.heat, s.z) * limit * (far - limit) / rho0, 0.5);
+      bend *= limit / far;
+      far = limit;
     }
     if (far > 0.6) { bend *= 0.6 / far; }
     s = vec4f(bend, s.z, 0.0);

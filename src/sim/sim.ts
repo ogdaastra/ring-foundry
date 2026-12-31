@@ -19,7 +19,7 @@ export const TUNING = {
   cooling: 0.055,
 };
 
-export const MAX_PARTICLES = 120_000;
+export const MAX_PARTICLES = 160_000;
 
 /** What the deep rules add. `turned` shares go from 0 to 1 and are kept under each material's own name. */
 export interface DeepReading extends Record<DeepName, number> {

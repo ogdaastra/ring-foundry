@@ -13,7 +13,7 @@ import { Show } from './fx/show';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
-import { spreadSparks } from './draw/strokes';
+import { edgeSparks, spreadSparks } from './draw/strokes';
 import { events, type Game } from './game';
 import { MISSIONS } from './missions/campaign';
 import { CITATIONS } from './missions/citations';
@@ -225,6 +225,7 @@ function putOnBoard() {
 
 async function fire() {
   if (!sim) return;
+  editor.complete();
   if (waiting) putOnBoard();
   const mine = round;
   fireButton.disabled = true;
@@ -282,7 +283,10 @@ function frame(now: number) {
   const elapsed = Math.min(now - lastFrame, 100) / 1000;
   lastFrame = now;
   if (mode === 'shot' && !paused && inFlight < 2) {
-    owed += elapsed * 60 * +$<HTMLSelectElement>('speed').value;
+    // A long flight with nothing else going on plays faster, until the chain wakes up.
+    const last = readings.at(-1);
+    const hurry = last && last.time > 60 && last.level < -12 ? 4 : 1;
+    owed += elapsed * 60 * hurry * +$<HTMLSelectElement>('speed').value;
     const steps = Math.min(Math.floor(owed), 16);
     if (steps > 0) {
       owed = Math.min(owed - steps, 4);
@@ -455,6 +459,7 @@ checkButton.onclick = () => { speedCheck(); };
 $('undo').onclick = () => editor.undo();
 $('redo').onclick = () => editor.redo();
 $('clear').onclick = () => { const { cells, sparks } = emptyDesign(); editor.apply({ cells, sparks }); };
+$('edge').onclick = () => editor.apply(edgeSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
 $('spread').onclick = () => editor.apply(spreadSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
 for (const id of ['settings']) {
   const box = $<HTMLDialogElement>(id);

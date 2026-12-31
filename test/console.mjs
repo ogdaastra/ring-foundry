@@ -22,6 +22,13 @@ try {
   check('the resting chain shows on its meter', +await text('#rest-chain') > 0.8, await text('#rest-chain'));
   check('sixteen sparks push evenly', +await text('.scope output') < 2, await text('.scope output'));
   check('the drawing bays fit', await fits());
+  const tight = [];
+  for (const tool of await page.locator('#tools button').allInnerTexts()) {
+    await page.locator('#tools').getByRole('button', { name: tool, exact: true }).click();
+    if (!await fits()) tight.push(tool);
+  }
+  check('and with every other tool', tight.length === 0, tight.join());
+  await page.locator('#tools').getByRole('button', { name: 'Shape', exact: true }).click();
 
   await page.click('#speed');
   check('a click turns a switch on by one', await page.locator('#speed').inputValue() === '2' && await page.locator('.knob:has(#speed) .knob-value').innerText() === 'Double');

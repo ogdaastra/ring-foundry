@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ring Foundry</title>
-<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game. Draw with 39 invented materials that burn, crack, rust, grow and carry current, set charge round a core, press Fire and watch the particles squeeze and burst, with sound and slow-motion replay. Has 27 story missions, daily orders, a free sandbox, a 3D desert test range and a walkable Cold War museum. Looks like a Cold War control console, with working dials, a chart recorder and typed reports. Needs WebGPU to fire.">
+<meta name="claude:search" content="Ring Foundry, a browser physics puzzle game. Draw any shape in 39 invented materials that burn, crack, rust, grow and carry current, set charge round a core, press Fire and watch the particles squeeze and burst, with sound and slow-motion replay. Has 27 story missions, daily orders, a free sandbox, a 3D desert test range and a walkable Cold War museum. Looks like a Cold War control console, with working dials, a chart recorder and typed reports. Needs WebGPU to fire.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23f27d33' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23b86bdb'/%3E%3C/svg%3E">
 </head>
 <body data-mode="design">
@@ -49,7 +49,7 @@
     <div class="screen dark">
       <canvas id="board" aria-label="The shot seen from above"></canvas>
       <canvas id="draft" tabindex="0" role="application" aria-label="Drawing board" aria-describedby="keys"></canvas>
-      <p class="start" id="start" hidden>Drag outward from the centre to draw a ring of core.</p>
+      <p class="start" id="start" hidden>Draw any shape, anywhere on the board. It fills in when you let go.</p>
       <div class="countdown" id="countdown" hidden><i class="sweep"></i><output id="count-left"></output><p id="count-call" role="status"></p></div>
       <div class="replay" id="replay"></div>
       <p class="hidden" id="said" role="status"></p>
@@ -73,13 +73,27 @@
     <p class="note" id="material-note"></p>
     <h2 id="tool-title"></h2>
     <p class="note" id="tool-note"></p>
-    <label class="wide" data-for="brush">Width <input type="range" id="size" min="1" max="30"><output id="size-out"></output></label>
+    <label class="wide" data-for="stamp">Stamp <select id="stamp"></select></label>
+    <div class="ticks">
+      <label class="tick" id="hollow-row"><input type="checkbox" id="hollow"> Hollow</label>
+      <label class="tick" data-for="shape"><input type="checkbox" id="smooth"> Steady my hand</label>
+      <label class="tick" id="only-row" title="Leave cells that already hold something alone"><input type="checkbox" id="only"> Only empty space</label>
+    </div>
+    <label class="wide" data-for="move">Pick up <select id="whole"><option value="all">Everything that touches</option><option value="one">One material</option></select></label>
+    <div class="piece" data-for="move" role="group" aria-label="The piece you picked up">
+      <button type="button" data-piece="left">Turn left</button><button type="button" data-piece="right">Turn right</button>
+      <button type="button" data-piece="across">Flip across</button><button type="button" data-piece="down">Flip down</button>
+      <button type="button" data-piece="bigger">Bigger</button><button type="button" data-piece="smaller">Smaller</button>
+      <button type="button" data-piece="copy">Duplicate</button><button type="button" data-piece="remove">Remove</button>
+    </div>
+    <label class="wide" id="size-row">Width <input type="range" id="size" min="1" max="30"><output id="size-out"></output></label>
     <div class="row" data-for="spark">
-      <button type="button" id="spread">Space evenly</button>
+      <button type="button" id="edge" title="Sparks along the outer edge of the charge, whatever its shape">Follow edge</button>
+      <button type="button" id="spread" title="An even circle of sparks round the centre">Space evenly</button>
       <select id="spread-count" aria-label="Number of sparks"><option>1</option><option>2</option><option>4</option><option>8</option><option>12</option><option selected>16</option><option>24</option><option>32</option></select>
     </div>
+    <label class="wide" data-for="spark">Trail gap <input type="range" id="gap" min="5" max="30"><output id="gap-out"></output></label>
     <label class="wide" id="mirror-row">Mirror <select id="mirror"><option value="1">Off</option><option value="2">Left and right</option><option value="4">Four ways</option><option value="8">Eight ways</option></select></label>
-    <label class="tick" id="only-row"><input type="checkbox" id="only"> Only fill empty space</label>
     <div class="rest">
       <div class="bench-meters" id="bench-meters"></div>
       <p id="rest-note"></p>
@@ -150,7 +164,7 @@
   <section class="check">
     <h3>Keys</h3>
     <p id="keys">Arrow keys move the cursor on the board, and Shift moves it faster. Space starts and finishes a mark, and Escape drops it.</p>
-    <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. The square bracket keys or the mouse wheel change the brush width, M changes the mirror and K keeps marks to empty space.</p>
+    <p>Hold the right mouse button to erase with any tool. Hold Alt and click to pick up a material. Hold Shift as you press to stop snapping. With the Shape tool, Space places a corner and Enter closes the shape. With the Move tool, Space picks a piece up, the arrow keys move it and Delete removes it. The square bracket keys or the mouse wheel change the width, H makes shapes hollow, M changes the mirror and K keeps marks to empty space.</p>
   </section>
   <section class="check">
     <h3>Speed check</h3>
