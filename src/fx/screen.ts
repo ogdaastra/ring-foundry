@@ -112,7 +112,7 @@ export class Screen {
       size, shot, mips, all,
       shrink: mips.map((_, i) => this.group(i ? pipes.shrink : pipes.shrinkFirst, i ? mips[i - 1] : shot, soft)),
       grow: mips.slice(1).map((from) => this.group(pipes.grow, from, soft)),
-      finish: [this.group(pipes.finish, { buffer: this.uniform }, soft, shot, mips[0], mips[LEVELS - 1], ...this.lenses.map((t) => t.createView()), this.plate.createView())],
+      finish: [this.group(pipes.finish, { buffer: this.uniform }, soft, shot, mips[0], mips[LEVELS - 2], ...this.lenses.map((t) => t.createView()), this.plate.createView())],
     };
     return this.targets;
   }
@@ -153,6 +153,7 @@ export class Screen {
       fill(lens, pipes.optics, this.optics[this.air.latest]);
       lens.end();
     }
+    // The plate is lit from the second smallest size, which is already smoothed by the smallest. That one alone looks square.
     // Glow: shrink the bright parts step by step, then add each size back on the way up.
     if (full) {
       t.mips.forEach((view, i) => {
