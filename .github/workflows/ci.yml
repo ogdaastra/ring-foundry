@@ -18,6 +18,8 @@ jobs:
       - run: npm run test:drawing
       - run: npm run test:share
         timeout-minutes: 5
+      - run: npm run test:missions
+        timeout-minutes: 10
       - run: npm run test:gpu
         timeout-minutes: 15
       - uses: actions/upload-pages-artifact@v3
