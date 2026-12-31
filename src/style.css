@@ -13,6 +13,10 @@
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #131c17; }
 @property --quiet { syntax: '<color>'; inherits: true; initial-value: #293830; }
 
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #6d1f0d; }
+@property --good { syntax: '<color>'; inherits: true; initial-value: #0f4a2b; }
+@property --bad { syntax: '<color>'; inherits: true; initial-value: #86190a; }
+
 :root {
   --red: #b52c1a;
   --lamp: #ffb547;
@@ -43,7 +47,7 @@ body {
   /** The old name for the accent. New code should say --accent, or --lamp for something lit. */
   --amber: var(--accent);
   color-scheme: light;
-  transition: --ground 0.7s, --panel 0.7s, --wall 0.7s, --edge 0.7s, --ink 0.7s, --quiet 0.7s;
+  transition: --ground 0.7s, --panel 0.7s, --wall 0.7s, --edge 0.7s, --ink 0.7s, --quiet 0.7s, --accent 0.7s, --good 0.7s, --bad 0.7s;
 }
 body[data-lights='off'] {
   --ground: #27332d;

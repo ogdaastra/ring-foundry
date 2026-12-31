@@ -1,8 +1,7 @@
 import { fromFile } from '../design';
-import { thumbnail } from '../draw/paint';
+import { VIEW_START, thumbnail } from '../draw/paint';
 import type { Game } from '../game';
 import { VIEW_CELLS, type Design } from '../sim/board';
-import { VIEW_START } from '../draw/paint';
 import { Chart, INK, OTHER_INK } from './chart';
 import { $, asWindow, button, make } from './dom';
 import type { LogShot, ShotLog } from './log';
@@ -27,6 +26,10 @@ function differencePicture(a: Design, b: Design, changed: number[]): HTMLCanvasE
   b.cells.forEach((id, i) => { if (id || a.cells[i]) dot(i); });
   g.fillStyle = '#ffb547';
   changed.forEach(dot);
+  const has = (d: Design, [x, y]: Design['sparks'][number]) => d.sparks.some(([u, v]) => u === x && v === y);
+  for (const [one, other] of [[a, b], [b, a]]) {
+    for (const s of one.sparks) if (!has(other, s)) g.fillRect(s[0] - VIEW_START - 1.5, s[1] - VIEW_START - 1.5, 3, 3);
+  }
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Where the two designs differ');
   return canvas;

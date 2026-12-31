@@ -184,9 +184,12 @@ export class Chart {
       g.strokeStyle = TEXT;
       g.lineWidth = 1;
       g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - foot); g.stroke();
+      g.textAlign = 'center';
+      const at = Math.min(x, w - 18);
       g.fillStyle = TEXT;
-      g.textAlign = x > w - 40 ? 'right' : 'left';
-      g.fillText(this.pointer.toFixed(1), x + (x > w - 40 ? -4 : 4), h - 4);
+      g.fillRect(at - 17, h - foot + 1, 34, foot - 2);
+      g.fillStyle = PAPER;
+      g.fillText(this.pointer.toFixed(1), at, h - 4);
       g.textAlign = 'left';
     }
   }
