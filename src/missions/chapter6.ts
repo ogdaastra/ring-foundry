@@ -20,7 +20,7 @@ export const CHAPTER6: Mission[] = [
       score(80),
     ],
     extra: sparksAtMost(11),
-    hint: 'Draw the same rings on the left. Tick Only fill empty space, and the Ring tool cannot disturb the right half. Leave the middle open, and match her sparks with your own.',
+    hint: 'Draw the same rings on the left. Tick Only empty space, and the Ring tool cannot disturb the right half. Leave the middle open, and match her sparks with your own.',
     marks: [{ shape: 'circle', r: 7 }, { shape: 'circle', r: 14 }, { shape: 'circle', r: 19 }, { shape: 'circle', r: 25 }],
     outline: { shape: 'box', x: 0, y: -100, w: 100, h: 200 },
     start: half,

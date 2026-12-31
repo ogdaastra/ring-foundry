@@ -133,6 +133,7 @@ input { accent-color: #a8481c; }
 .palette canvas, .palette i { width: 26px; height: 26px; border-radius: 2px; flex: none; }
 .palette i { border: 1.5px dashed var(--quiet); }
 /* The bay scrolls when it is full. Without this its words would be squashed over each other. */
+main > .bench { gap: 0.42rem; }
 .bench > * { flex: none; }
 .bench .note { min-height: 2.8em; }
 .bench h2 + .note { margin-top: -0.35rem; }

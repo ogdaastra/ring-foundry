@@ -133,6 +133,8 @@ export class Toolbox {
     const tool = TOOLS.find((t) => t.id === settings.tool)!;
     const name = MATERIAL_NAMES.find((n) => MAT[n] === settings.material);
     document.getElementById('material-note')!.textContent = name ? MATERIALS[name].hint : ERASE;
+    // Neither of these tools uses the material, and their own options need the room.
+    document.getElementById('material-note')!.hidden = tool.id === 'move' || tool.id === 'spark';
     document.getElementById('tool-title')!.textContent = tool.label;
     document.getElementById('tool-note')!.textContent = tool.how;
     for (const el of document.querySelectorAll<HTMLElement>('[data-for]')) el.hidden = !el.dataset.for!.split(' ').includes(tool.id);

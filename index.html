@@ -76,6 +76,7 @@
     <div class="ticks">
       <label class="tick" id="hollow-row"><input type="checkbox" id="hollow"> Hollow</label>
       <label class="tick" data-for="shape"><input type="checkbox" id="smooth"> Steady my hand</label>
+      <label class="tick" id="only-row" title="Leave cells that already hold something alone"><input type="checkbox" id="only"> Only empty space</label>
     </div>
     <label class="wide" data-for="move">Pick up <select id="whole"><option value="all">Everything that touches</option><option value="one">One material</option></select></label>
     <div class="piece" data-for="move" role="group" aria-label="The piece you picked up">
@@ -92,7 +93,6 @@
     </div>
     <label class="wide" data-for="spark">Trail gap <input type="range" id="gap" min="5" max="30"><output id="gap-out"></output></label>
     <label class="wide" id="mirror-row">Mirror <select id="mirror"><option value="1">Off</option><option value="2">Left and right</option><option value="4">Four ways</option><option value="8">Eight ways</option></select></label>
-    <label class="tick" id="only-row"><input type="checkbox" id="only"> Only fill empty space</label>
     <div class="rest">
       <div class="bench-meters" id="bench-meters"></div>
       <p id="rest-note"></p>
