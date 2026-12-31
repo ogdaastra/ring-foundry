@@ -5,6 +5,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to a pull request replaces the checks still running for the last one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -18,36 +22,61 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: dist }
-  # Real shots on a software graphics device are slow, so each group has a machine to itself.
+  # Each of these takes under half a minute on a machine to itself. When one grows past that, split it:
+  # most of the scripts take the names of the parts to run.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     strategy:
       fail-fast: false
-      matrix: { suite: [drawing share console whole, missions, hum, rooms effects, gpu] }
+      matrix:
+        run:
+          - drawing
+          - share
+          - console, whole lastLetter
+          - missions drawing
+          - missions playing
+          - missions letters, missions sandbox
+          - missions orders
+          - rooms range
+          - rooms museum, rooms glide
+          - rooms visits, whole firstVisit
+          - effects even
+          - effects bells
+          - effects page
+          - whole rooms
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: for suite in ${{ matrix.suite }}; do npm run "test:$suite" || exit 1; done
-  campaign:
+      - run: |
+          IFS=, read -ra runs <<< "${{ matrix.run }}"
+          for run in "${runs[@]}"; do set -- $run; echo "== $run"; time node "test/$1.mjs" "${@:2}" || exit 1; done
+  # Real shots without a browser. Results are kept from run to run, and a design is only fired again
+  # when the simulation, the design or the graphics driver has changed. See test/shots.mjs.
+  shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: { share: [1/4, 2/4, 3/4, 4/4] }
+      matrix: { run: [gpu, hum, campaign 1/8, campaign 2/8, campaign 3/8, campaign 4/8, campaign 5/8, campaign 6/8, campaign 7/8, campaign 8/8] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npm run build
-      - run: npm run test:campaign -- ${{ matrix.share }}
+      - run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers || (sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers)
+      - uses: actions/cache@v4
+        with:
+          path: test/_shots
+          key: shots-${{ matrix.run }}-${{ hashFiles('src/**', 'test/**', 'package-lock.json') }}
+          restore-keys: shots-${{ matrix.run }}-
+      - run: set -- ${{ matrix.run }}; time node "test/$1.mjs" "${@:2}"
   publish:
     if: github.ref == 'refs/heads/main'
-    needs: [check, browser, campaign]
+    needs: [check, browser, shots]
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }

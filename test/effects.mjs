@@ -1,7 +1,8 @@
 // Checks that replays are exact, that sound follows the shot, and that the replay bar and settings work.
+// Add even, bells or page to run only those parts.
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, end } = await serve();
+const { browser, url, check, watch, parts } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 
 /** The replay and the sound by themselves, without the page around them. */
@@ -153,7 +154,4 @@ async function pageItself() {
   check('no page errors', problems.length === 0, problems.join('; '));
 }
 
-const run = (work) => work.catch((error) => check('the test ran to the end', false, error.stack));
-// Side by side, since each spends most of its time waiting for the simulation.
-await Promise.all([run(engine('even')), run(engine('bells')), run(pageItself())]);
-await end();
+await parts({ even: () => engine('even'), bells: () => engine('bells'), page: pageItself });
