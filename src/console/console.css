@@ -41,9 +41,31 @@
 .ink { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 0.35rem; vertical-align: middle; }
 [data-mode]:not([data-mode='done']) .after, [data-mode]:not([data-mode='done']) .chart-key > * { display: none; }
 
+body:has(#rooms[hidden]) .after [data-room] { display: none; }
+.after button { flex: 1 1 auto; padding-inline: 0.4rem; }
+
 /* The short report comes out of the printer once the shot is over. */
 [data-mode='done'] #report { animation: print 0.9s steps(9) both; }
 @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+/* On the wall beside the board. */
+.wall { position: absolute; top: 1.2rem; display: grid; gap: 1.1rem; justify-items: center; }
+.wall-left { left: 0.7rem; }
+.wall-right { right: 0.7rem; }
+.clock { position: relative; width: min(100%, 124px); aspect-ratio: 1; border-radius: 50%; background: var(--dial); border: 6px solid var(--bakelite); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); }
+.clock > * { position: absolute; left: calc(50% - 1px); width: 2px; }
+.clock b { inset-block: 4%; background: linear-gradient(#2c2620 8%, transparent 8%); }
+.clock i { bottom: 50%; transform-origin: 50% 100%; background: #1c211f; border-radius: 1px; }
+.clock .hour { height: 26%; width: 4px; left: calc(50% - 2px); }
+.clock .minute { height: 39%; width: 3px; left: calc(50% - 1.5px); }
+.clock .second { height: 42%; background: #b52c1a; }
+.sign { width: 100%; padding: 0.5rem 0.4rem; text-align: center; background: var(--dial); color: #2c2620; border: 2px solid #2c2620; border-radius: 4px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); font-size: 0.85rem; line-height: 1.25; display: grid; }
+.sign output { font-size: 1.9rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sign span { overflow: hidden; text-overflow: ellipsis; }
+.counter { display: grid; gap: 0.25rem; justify-items: center; font-size: 0.85rem; }
+.counter output { display: flex; gap: 2px; padding: 4px; background: var(--bakelite); border-radius: 4px; }
+.counter b { padding: 0 0.28rem; background: linear-gradient(#3a423f, #15191700 45%, #3a423f), #0f1211; color: #f1ead6; border-radius: 2px; font-size: 1.15rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+[data-lights='off'] :is(.clock, .sign) { filter: brightness(0.5) sepia(0.2); }
 
 /* Firing desk. */
 .guard { position: relative; padding: 6px; border-radius: 5px; background: repeating-linear-gradient(-45deg, #ffb547 0 9px, #1c211f 9px 18px); perspective: 420px; }

@@ -14,6 +14,7 @@ import { makeKnob } from './knob';
 import { Lamp } from './lamp';
 import { ShotLog, type LogShot } from './log';
 import { letter } from './sheet';
+import { Wall } from './wall';
 import { CHANNELS, CHANNEL_NAMES, EVENTS, channelsFor, dialsFor, emptyTrace, indexAt, lampsAt, pointOf, push, thin, timeline, type Channel, type EventName, type Point, type Trace } from './trace';
 
 export interface ConsoleHooks {
@@ -52,9 +53,10 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
 
   const log = new ShotLog();
   const windows = new LogWindow(log, game);
+  const wall = new Wall();
   let latest: LogShot | null = null;
   let previous: Trace | null = null;
-  log.all().then((all) => { latest ??= all[0] ?? null; previous ??= all[0]?.trace ?? null; });
+  log.all().then((all) => { latest ??= all[0] ?? null; previous ??= all[0]?.trace ?? null; wall.show(all); }).catch(console.error);
   $('log-open').onclick = $('compare-open').onclick = () => { windows.show().catch(console.error); };
   $('report-open').onclick = () => { if (latest) windows.report(latest); };
 
@@ -183,7 +185,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
     };
     const { number: _, ...entry } = latest;
     const mine = latest;
-    log.add(entry).then((s) => { if (latest === mine) latest = s; }).catch(console.error);
+    log.add(entry).then((s) => { wall.add(s); if (latest === mine) latest = s; }).catch(console.error);
   });
 
   return { seek };
