@@ -4,6 +4,7 @@ import { STAMPS, type Stamp } from '../draw/shapes';
 import { CLOSED, HOLDING, usesWidth, type Area, type Mirror, type Tool } from '../draw/strokes';
 import { DEEP_NAMES } from '../sim/deep';
 import { GROUPS, MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
+import { TIPS } from '../sim/tips';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
   { id: 'shape', label: 'Shape', key: 'p', how: 'Draw any outline by hand and it fills in. Or click corner by corner, and click the first one again to close it.',
@@ -30,6 +31,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }
     icon: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>' },
 ];
 
+const TIP_KEY = 'ring-foundry-tips';
 const ERASE = 'Clears cells with any tool. The right mouse button does this too.';
 
 /** The materials and tools on hand. Missions issue them bit by bit, and the sandbox has them all. */
@@ -56,6 +58,7 @@ export class Toolbox {
   private kit: Kit | null = null;
   private shown = 0;
   private pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
+  private tip = document.getElementById('tip') as HTMLDetailsElement;
   private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });
 
   constructor(private editor: Editor) {
@@ -85,6 +88,8 @@ export class Toolbox {
     this.whole.onchange = () => { settings.whole = this.whole.value === 'all'; };
     this.area.onchange = () => { settings.area = this.area.value as Area; };
     this.gap.oninput = () => { settings.gap = +this.gap.value; this.show(); };
+    try { this.tip.open = localStorage.getItem(TIP_KEY) !== 'shut'; } catch { this.tip.open = true; }
+    this.tip.ontoggle = () => { try { localStorage.setItem(TIP_KEY, this.tip.open ? 'open' : 'shut'); } catch { /* It still opens and shuts. */ } };
     const doing: Record<string, () => void> = {
       copy: () => editor.copy(), remove: () => editor.remove(), across: () => editor.flip('across'), down: () => editor.flip('down'),
       left: () => editor.turn(-15), right: () => editor.turn(15), bigger: () => editor.resize(1.1), smaller: () => editor.resize(1 / 1.1),
@@ -158,6 +163,7 @@ export class Toolbox {
     document.getElementById('material-note')!.textContent = name ? MATERIALS[name].hint : ERASE;
     // Neither of these tools uses the material, and their own options need the room.
     document.getElementById('material-note')!.hidden = HOLDING.includes(tool.id) || tool.id === 'spark';
+    this.showTip(document.getElementById('material-note')!.hidden ? undefined : name);
     document.getElementById('tool-title')!.textContent = tool.label;
     document.getElementById('tool-note')!.textContent = tool.how;
     for (const el of document.querySelectorAll<HTMLElement>('[data-for]')) el.hidden = !el.dataset.for!.split(' ').includes(tool.id);
@@ -176,6 +182,18 @@ export class Toolbox {
     this.gap.value = document.getElementById('gap-out')!.textContent = String(settings.gap);
     this.editor.toolChanged();
     for (const b of this.pieceButtons) b.disabled = !this.editor.piece;
+  }
+
+  /** How to use the material in hand. Shut or open, it stays that way for the next one. */
+  private showTip(name?: MaterialName) {
+    this.tip.hidden = !name;
+    if (!name) return;
+    const { where, how, test } = TIPS[name];
+    const line = (lead: string, text: string) => [Object.assign(document.createElement('b'), { textContent: `${lead} ` }), text];
+    document.getElementById('tip-title')!.textContent = `How to use ${MATERIALS[name].label.toLowerCase()}`;
+    document.getElementById('tip-where')!.replaceChildren(...line('Where:', where));
+    document.getElementById('tip-how')!.replaceChildren(...how.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    document.getElementById('tip-test')!.replaceChildren(...line('Try it:', test));
   }
 
   private key(e: KeyboardEvent) {
