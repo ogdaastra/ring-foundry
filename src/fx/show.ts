@@ -5,6 +5,7 @@ import type { Reading, Simulator, ViewMode } from '../sim/sim';
 import { Air } from './air';
 import { Recorder } from './recorder';
 import { ReplayBar } from './replay';
+import { saveFile } from './save';
 import { Screen, hazeOf } from './screen';
 import { effects, onEffects } from './settings';
 import { cue, speaker } from './sound';
@@ -323,14 +324,6 @@ export class Show {
     });
   }
 
-  private download(blob: Blob, name: string) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 20_000);
-  }
-
   private async picture() {
     if (this.phase !== 'ready') return;
     this.play(false);
@@ -338,7 +331,7 @@ export class Show {
     const pixels = await this.sim.capture(size, (view) => this.draw(view, size, this.scene()));
     const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
     canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
-    canvas.toBlob((blob) => { if (blob) this.download(blob, 'ring-foundry.png'); });
+    canvas.toBlob((blob) => { if (blob) saveFile(blob, 'ring-foundry.png'); });
   }
   /** main.ts sets this, so a picture shows what the board shows. */
   scene: () => Scene = () => ({ view: 'material', haze: true });
@@ -355,7 +348,7 @@ export class Show {
     recorder.onstop = () => {
       this.recording = null;
       stream.getVideoTracks().forEach((t) => t.stop());
-      this.download(new Blob(parts, { type: recorder.mimeType }), `ring-foundry.${recorder.mimeType.includes('mp4') ? 'mp4' : 'webm'}`);
+      saveFile(new Blob(parts, { type: recorder.mimeType }), `ring-foundry.${recorder.mimeType.includes('mp4') ? 'mp4' : 'webm'}`);
     };
     recorder.start();
     this.playBurst();

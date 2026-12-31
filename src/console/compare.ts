@@ -45,7 +45,10 @@ export class LogWindow {
   private right = 0;
 
   constructor(private log: ShotLog, private game: Game) {
-    this.paper.querySelector('.print')!.addEventListener('click', () => print());
+    const button = this.paper.querySelector<HTMLElement>('.print')!;
+    // Browsers ignore printing from a page inside another page.
+    button.hidden = window.top !== window;
+    button.onclick = () => print();
   }
 
   report(shot: LogShot) {
