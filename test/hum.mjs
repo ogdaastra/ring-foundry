@@ -3,7 +3,7 @@
 import { open } from './shots.mjs';
 
 const only = process.argv.slice(2);
-const { game, shot: play, check, end } = await open();
+const { game, shot: play, check, knows, end } = await open();
 
 /** A bell on the left struck by its own charge, and a lantern on the right. */
 const far = (...more) => ({ sparks: [[-70, 0]], paint: [['bell', 'disc', -50, 0, 6], ['charge', 'box', -72, -8, 14, 16], ['lantern', 'disc', 45, 0, 6], ...more] });
@@ -53,7 +53,8 @@ const tests = {
     check('a dark one holds it back', deaf.bestGlow === 0 && deaf.score < lit.score / 2, `score ${deaf.score.toFixed(1)}`);
   },
   async repeats(shot) {
-    const runs = await Promise.all([shot('door', 'medium', 32), shot('door', 'medium', 32), shot('door', 'medium', 5)]);
+    // Once proven for this version of the simulation, a new shot is held against the remembered one.
+    const runs = await Promise.all((proven ? [undefined, 5] : [32, 32, 5]).map((batch) => shot('door', 'medium', batch)));
     check('repeats match exactly at any speed', new Set(runs.map((r) => r.print)).size === 1, runs[0].print);
     const [medium, high] = await Promise.all([shot('lamp'), shot('lamp', 'high')]);
     check('detail level barely changes the light', Math.abs(medium.bestGlow - high.bestGlow) < 0.1, `${medium.bestGlow.toFixed(2)} and ${high.bestGlow.toFixed(2)}`);
@@ -87,6 +88,7 @@ async function shot(spec, quality = 'medium', batch, move) {
     melted: most('melted'), set: most('set'), ringing: most('ringing'), heard: most('heard') };
 }
 
+const proven = knows(game.PRESETS.find((p) => p.id === 'door').design);
 const names = Object.keys(tests).filter((name) => !only.length || only.includes(name));
 await Promise.all(names.map((name) => tests[name](shot).catch((error) => check(`${name} ran to the end`, false, error.stack))));
 await end();

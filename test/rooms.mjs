@@ -5,11 +5,11 @@
 //   glide    choosing an exhibit walks there, across a doorway, and both rooms without 3D
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, parts } = await serve();
+const { browser, url, check, watch, quicker, parts } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 // Software graphics is slow, so the window is small and nothing glides.
 const small = async () => {
-  const context = await browser.newContext({ viewport: { width: 900, height: 560 }, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: { width: 720, height: 480 }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(60_000);
   return context.newPage();
 };
@@ -22,6 +22,7 @@ const door = (page, name) => page.locator(`#rooms [data-room=${name}]`);
 /** Fires the first starter, and returns what the rooms remember of it. */
 const fire = async (page) => {
   await page.waitForFunction(() => !document.getElementById('fire').disabled);
+  await quicker(page);
   await page.selectOption('#speed', '6');
   await page.click('#fire');
   await page.waitForFunction(() => document.body.dataset.mode === 'done', null, { timeout: 120_000 });

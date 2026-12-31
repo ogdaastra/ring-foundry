@@ -36,15 +36,16 @@ jobs:
           - console, whole lastLetter
           - missions drawing
           - missions playing
-          - missions letters, missions sandbox
+          - missions letters
+          - missions sandbox, rooms glide
           - missions orders
           - rooms range
-          - rooms museum, rooms glide
-          - rooms visits, whole firstVisit
+          - rooms museum
+          - rooms visits
           - effects even
           - effects bells
           - effects page
-          - whole rooms
+          - whole rooms, whole firstVisit
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

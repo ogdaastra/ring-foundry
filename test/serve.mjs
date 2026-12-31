@@ -25,6 +25,11 @@ export async function serve() {
       page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
       return problems;
     },
+    /** Turns the detail down, for shots where only the page around them matters. The switch is in a closed window. */
+    async quicker(page) {
+      await page.evaluate(() => { const list = document.getElementById('quality'); list.value = 'low'; list.dispatchEvent(new Event('change')); });
+      await page.waitForFunction(() => !document.getElementById('fire').disabled);
+    },
     /** Runs the parts named on the command line, or all of them, side by side. Each opens its own pages. */
     async parts(all) {
       const names = process.argv.slice(2);

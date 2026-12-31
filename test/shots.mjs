@@ -111,8 +111,11 @@ createInterface({ input: child.stderr }).on('line', (line) => { if (!/artificial
     return asked.get(key);
   }
 
+  /** Whether a design was fired before with exactly this simulation and driver. */
+  const knows = (design, quality = 'medium') => !process.env.FRESH && existsSync(join(KEEP, keyOf(design, quality)));
+
   return {
-    game, shot, check,
+    game, shot, check, knows,
     async end() {
       console.log(`${fired} shots fired, ${asked.size} different designs, on ${first.name}`);
       // On the test machines the folder goes from run to run, so drop what nobody asked for.

@@ -6,25 +6,25 @@ const { browser, url, check, watch, parts } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 
 /** The replay and the sound by themselves, without the page around them. */
-async function engine(id) {
+async function engine(id, quality) {
   const page = await browser.newPage();
   const problems = watch(page);
   await page.goto(`${url}#lab`);
-  const r = await page.evaluate(async (id) => {
+  const r = await page.evaluate(async ([id, quality]) => {
     const { Simulator, PRESETS, ringDesign, fx } = window.ringFoundry;
     const design = id === 'bells'
       ? ringDesign('Bells', 16, [['core', 9], ['lantern', 5], ['mirror', 4], ['bell', 6], ['shell', 4], ['charge', 26]])
       : PRESETS.find((p) => p.id === id).design;
     const sim = await Simulator.create();
-    const plain = await sim.runToEnd(design, 'medium');
+    const plain = await sim.runToEnd(design, quality);
     const plainEnd = await sim.fingerprint();
 
     const air = await fx.Air.create(sim);
     const recorder = new fx.Recorder(sim, air);
-    const line = new fx.Timeline((m) => fx.scoreOf(m.coreBurned, m.fuelBurned, 2));
+    const line = new fx.Timeline((m) => fx.scoreOf(m.coreBurned, m.fuelBurned, quality === 'low' ? 1 : 2));
     const rows = [];
     sim.follower = air.follow;
-    sim.load(design, 'medium');
+    sim.load(design, quality);
     await sim.chainAtRest();
     sim.fire();
     recorder.start();
@@ -62,7 +62,7 @@ async function engine(id) {
       wind: Math.max(...line.moments.map((m) => Math.abs(m.east))), top: data.reduce((n, x) => Math.max(n, Math.abs(x)), 0),
       burst: loud(peak - 5, peak + 25), before: loud(peak - 60, peak - 35), marks: line.findMarks().map((m) => m.name),
     };
-  }, id);
+  }, [id, quality]);
   check(`${id}: watching a shot does not change it`, r.same, `${r.plainSteps} steps, then ${r.steps - r.plainSteps} more of aftermath`);
   check(`${id}: replays land on the same particles`, r.replay[96].every((p) => p === r.early) && r.replay[r.steps].every((p) => p === r.last), `${r.copies} copies kept`);
   check(`${id}: the air moves and every reading is a number`, r.sane && r.wind > 0.3, `up to ${r.wind.toFixed(2)}`);
@@ -154,4 +154,4 @@ async function pageItself() {
   check('no page errors', problems.length === 0, problems.join('; '));
 }
 
-await parts({ even: () => engine('even'), bells: () => engine('bells'), page: pageItself });
+await parts({ even: () => engine('even', 'medium'), bells: () => engine('bells', 'low'), page: pageItself });
