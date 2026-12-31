@@ -1,18 +1,18 @@
 /**
- * Draws a design from a short list of moves, inside the page. Lengths are in cells from the centre.
+ * Draws a design from a short list of moves, on an empty board or on another design. Lengths are in cells from the centre.
  *   ['ring', material, from, to]          ['disc', material, x, y, radius]
  *   ['box', material, x, y, width, height]      ['into', ...move]  the same, on empty cells only
  *   ['oval', material]                   the wall of the whispering room
- *   ['sparks', count, distance]           ['spark', x, y]
+ *   ['sparks', count, distance]           ['spark', x, y]           ['spread', count]  as Space evenly does
  */
-export function build(moves) {
-  const { MAT, BOARD, fromFile, toFile, emptyDesign } = window.ringFoundry;
-  const design = emptyDesign('Solution');
+export function build({ MAT, BOARD, fromFile, toFile, emptyDesign, spreadSparks }, moves, from = emptyDesign('Solution')) {
+  const design = { ...from, cells: from.cells.slice(), sparks: [...from.sparks] };
   const c = BOARD / 2;
   for (let move of moves) {
     const into = move[0] === 'into';
     if (into) move = move.slice(1);
     const [kind, ...a] = move;
+    if (kind === 'spread') { design.sparks = spreadSparks(design, a[0]).sparks; continue; }
     if (kind === 'spark') { design.sparks.push([c + a[0], c + a[1]].map((v) => Math.round(v * 16) / 16)); continue; }
     if (kind === 'sparks') {
       for (let i = 0; i < a[0]; i++) {
@@ -51,6 +51,16 @@ export function rings(sparks, ...layers) {
   return [...moves, ['sparks', sparks, charge - 1.5]];
 }
 
+/** Ring layers, then the same with one ring up to three cells thicker or thinner. */
+export function* nudged(layers) {
+  yield layers;
+  for (const by of [1, -1, 2, -2, 3, -3]) {
+    for (const ring of ['charge', 'mirror', 'shell', 'core']) {
+      if (layers.some(([m, n]) => m === ring && n + by > 0)) yield layers.map(([m, n]) => (m === ring ? [m, n + by] : [m, n]));
+    }
+  }
+}
+
 /** The same, drawn as discs around another point. */
 function discs(x, sparks, ...layers) {
   let edge = layers.reduce((n, [, thickness]) => n + thickness, 0);
@@ -73,11 +83,36 @@ const room = (bell) => [['oval', 'echo'], ['disc', 'bell', -52, 0, bell], ['box'
 
 const kane = [['void', 7], ['core', 7], ['mirror', 5], ['shell', 6], ['charge', 45]];
 
+const gapped = [['box', 'core', -8, -15, 4, 30], ['box', 'core', 4, -15, 4, 30]];
+const mirrored = [['ring', 'mirror', 10, 15]];
+const crated = [['ring', 'core', 12, 13], ['ring', 'shell', 13, 19]];
+
 /**
- * For each mission after the first chapter, a design like the one its hint describes, and one that
- * also meets the extra goal. test/missions.mjs plays the first chapter with the mouse.
+ * For each mission that is fired, a design like the one its hint describes, and one that also meets
+ * the extra goal. Those marked onStart are drawn over the mission's own board, and test/missions.mjs
+ * checks that the mouse draws exactly these.
  */
 export const SOLUTIONS = {
+  together: {
+    onStart: true,
+    pass: gapped,
+    extra: [...gapped, ['ring', 'shell', 22, 27], ['ring', 'core', 0, 22], ['box', 'void', -8, -22, 16, 44]],
+  },
+  mirror: {
+    onStart: true,
+    pass: mirrored,
+    extra: [...mirrored, ['ring', 'charge', 23, 68], ['ring', 'shell', 15, 23], ['ring', 'mirror', 9, 10], ['spread', 16]],
+  },
+  squeeze: {
+    onStart: true,
+    pass: [['spread', 8]],
+    extra: [['ring', 'foam', 12, 20], ['ring', 'shell', 20, 24], ['ring', 'charge', 24, 52], ['spread', 16]],
+  },
+  crate: {
+    onStart: true,
+    pass: crated,
+    extra: [...crated, ['into', 'box', 'charge', -36, -36, 72, 72], ['spread', 32]],
+  },
   bill: {
     pass: rings(8, ['core', 10], ['mirror', 5], ['shell', 4], ['charge', 25]),
     extra: rings(8, ['core', 10], ['mirror', 6], ['shell', 4], ['charge', 18]),
@@ -103,12 +138,12 @@ export const SOLUTIONS = {
     extra: rings(24, ['void', 8], ['core', 5], ['mirror', 5], ['shell', 6], ['charge', 60]),
   },
   heart: {
-    pass: rings(16, ['fuel', 5], ['core', 7], ['mirror', 5], ['shell', 5], ['charge', 34]),
+    pass: rings(16, ['fuel', 5], ['core', 8], ['mirror', 5], ['shell', 5], ['charge', 38]),
     extra: rings(16, ['fuel', 5], ['core', 8], ['mirror', 5], ['shell', 5], ['charge', 45]),
   },
   number: {
     pass: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 25]),
-    extra: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 24]),
+    extra: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 25]),
   },
   sponge: {
     pass: rings(16, ['core', 12], ['shell', 6], ['sponge', 5], ['charge', 32]),
@@ -171,8 +206,8 @@ export const CITED = {
   light: SOLUTIONS.bill.pass,
   hundred: SOLUTIONS.heart.extra,
   windows: SOLUTIONS.last.extra,
-  match: rings(1, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 60]),
-  vice: rings(24, ['core', 8], ['mirror', 6], ['shell', 5], ['charge', 60]),
+  match: rings(1, ['core', 10], ['mirror', 6], ['shell', 4], ['charge', 70]),
+  vice: rings(24, ['core', 8], ['mirror', 6], ['shell', 4], ['charge', 66]),
   thrift: SOLUTIONS.bill.extra,
   plate: SOLUTIONS.hollow.extra,
   furnace: SOLUTIONS.race.extra,

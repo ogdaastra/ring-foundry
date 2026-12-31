@@ -1,7 +1,7 @@
 // Draws, saves, reloads and fires on the real page, with real mouse and keyboard input.
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, end } = await serve();
+const { browser, url, check, watch, quicker, end } = await serve();
 const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 try {
@@ -52,7 +52,8 @@ try {
   for (let i = 0; i < 4; i++) await page.keyboard.press('Control+y');
   check('redo brings it all back', JSON.parse(await file()).cells === JSON.parse(starter).cells && JSON.parse(await file()).sparks.length === 16);
 
-  // Fire the drawing.
+  // Fire the drawing. Low detail is enough here, and takes half the time.
+  await quicker(page);
   await page.selectOption('#speed', '6');
   await page.click('#fire');
   await page.waitForFunction(() => document.body.dataset.mode === 'done', null, { timeout: 120_000 });
@@ -142,6 +143,7 @@ try {
   await look('heart');
 
   // What missions and share links build on.
+  await quicker(page);
   const kept = await page.evaluate(async () => {
     const { game, PRESETS } = window.ringFoundry;
     window.heard = { files: [] };
