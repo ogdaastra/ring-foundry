@@ -24,6 +24,8 @@ jobs:
         timeout-minutes: 10
       - run: npm run test:rooms
         timeout-minutes: 10
+      - run: npm run test:effects
+        timeout-minutes: 8
       - run: npm run test:gpu
         timeout-minutes: 15
       - uses: actions/upload-pages-artifact@v3
