@@ -216,4 +216,65 @@ export const TIPS: Record<MaterialName, Tip> = {
     how: ['It is a switch that only a chain reaction can turn on.', 'It works anywhere near the design, even past the charge.', 'If the core never goes, it never switches.'],
     test: 'Open Witness and fire. Then rub out the core and fire again.',
   },
+
+  ember: {
+    where: 'Against burning smoulder fuel, tar or coal.',
+    how: ['Make it big. A small piece wakes but its chain stays too low.', 'Surround it with smoulder fuel, so that it warms from every side.', 'A filament on its own only half wakes it.', 'Be patient. The heat takes a while to work its way in.'],
+    test: 'Open Banked fire and let it run. Watch the chain climb as the core warms.',
+  },
+  frost: {
+    where: 'In the middle, under shell and charge, just like core.',
+    how: ['Make it thinner than core. 10 cells is already at the edge at rest.', 'At 8 cells it hardly burns.', 'Keep fires and filaments well away from it.'],
+    test: 'In Even squeeze, make the core 10 cells and fire. Then change it to frost core and compare.',
+  },
+  dawn: {
+    where: 'In the open between two filaments, with nothing solid in the way of the light.',
+    how: ['Make it big. A disc 21 cells from middle to edge goes, and one of 15 does not.', 'Light it from both sides. One filament wakes only half of it.', 'It needs no charge.'],
+    test: 'Open Daybreak and fire. Then rub out one filament and fire again.',
+  },
+  storm: {
+    where: 'In the gap of a circuit, touching copper on both sides.',
+    how: ['Put mirror round the rest of it.', 'Use a big jar, a stake and thick copper.', 'A bigger piece gives a much higher score, and it needs no charge.'],
+    test: 'Open Thunderhead and fire. Then rub out the jar and see that it stays asleep.',
+  },
+  choir: {
+    where: 'In the middle, under shell, with a ring of bells between the shell and the charge.',
+    how: ['It needs bells. Without them it sleeps through the whole shot.', '3 cells of bell are enough.', 'It can be bigger than plain core, because it stays quiet until the bells ring.'],
+    test: 'Open Choir loft and fire. Then swap the bells for shell and fire again.',
+  },
+  crystal: {
+    where: 'In the middle, in place of core, under shell and charge.',
+    how: ['Push it evenly. Use 8 sparks or more, because one spark ruins it.', 'Foam under the shell helps. 6 cells raised the score in the test shots.', 'Keep small bangs and flying pieces away from it.'],
+    test: 'In Even squeeze, change the core to crystal and fire. Then try it with only one spark.',
+  },
+  bloom: {
+    where: 'In the middle of a ring of puffballs, with a small charge at the edge to burst them.',
+    how: ['Make it big. A disc 22 cells from middle to edge goes, and one of 14 does not.', 'Use only a little charge. It is there to burst the puffballs, not to squeeze.', 'Give it time. The spores sink in slowly.'],
+    test: 'Open Late spring and fire. Then make the bloom core smaller and fire again.',
+  },
+  fog: {
+    where: 'Touching burning tar, with ice on both sides.',
+    how: ['It needs damp and fire at once. With only one it does not light.', 'The heat of the fire melts the ice, which makes the damp.', 'It needs no core and no squeeze.'],
+    test: 'Put burning tar under a strip of ice, fog fuel, ice. Then swap the ice for rubber and fire again.',
+  },
+  gleam: {
+    where: 'Touching a glowing filament.',
+    how: ['It must touch. 6 cells away it gets the light but not the warmth, and does not burn.', 'It needs no core and no charge.', 'Do not use it in the dark, where plain fuel lights more easily.'],
+    test: 'In Greenhouse, put gleam fuel against the filament and fire.',
+  },
+  thunder: {
+    where: 'In the gap of a jar and stake circuit, touching copper on both sides.',
+    how: ['It goes off almost at once, so use it to start things.', 'A fatter piece gives more. It does not all have to be in line with the wire.', 'Keep it out of circuits that you want to last.'],
+    test: 'Fill the gap in a jar and stake circuit with thunder fuel and fire. No spark is needed.',
+  },
+  hymn: {
+    where: 'In the middle of a ring of bells, with foam between.',
+    how: ['10 cells of foam did better than 4 in the test shots.', '2 cells of bell work about as well as 4.', 'Do not put a lantern near it. It drinks the hum that the lantern needs.'],
+    test: 'Open Evensong and fire. Then swap the bells for shell, and it does not light.',
+  },
+  smoulder: {
+    where: 'Between tinder and whatever needs warming for a long time.',
+    how: ['Light it with tinder. A filament on its own does not do it.', 'Use it for heat, not for score.', 'It goes very well round ember core.'],
+    test: 'Put tinder in the gap of a jar and stake circuit, with smoulder fuel against it, and fire.',
+  },
 };

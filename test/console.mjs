@@ -30,6 +30,13 @@ try {
   check('and with every other tool', tight.length === 0, tight.join());
   await page.locator('#tools').getByRole('button', { name: 'Shape', exact: true }).click();
 
+  // Tips lie over the tool options, and go away when a tool is picked.
+  await page.click('#tip-open');
+  await press('Foam');
+  check('a tip opens, follows the material and fits', /Where:.*Try it:/s.test(await text('#tip')) && await text('#tip-open') === 'How to use foam' && await fits());
+  await page.locator('#tools').getByRole('button', { name: 'Shape', exact: true }).click();
+  check('picking a tool puts it away', await page.locator('#tip').isHidden());
+
   await page.click('#speed');
   check('a click turns a switch on by one', await page.locator('#speed').inputValue() === '2' && await page.locator('.knob:has(#speed) .knob-value').innerText() === 'Double');
   await page.locator('#speed').click({ button: 'right' });

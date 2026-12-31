@@ -139,10 +139,14 @@ main > .bench { gap: 0.42rem; }
 .bench > * { flex: none; }
 .bench .note { min-height: 2.8em; }
 #deep-note { min-height: 0; }
-.tip { padding: 0.35rem 0.6rem; background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; }
-.tip summary { cursor: pointer; font-weight: 600; }
-.tip p, .tip ul { margin: 0.3rem 0 0; }
-.tip ul { padding-left: 1.1rem; display: grid; gap: 0.15rem; }
+.material-head { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.material-head button { font-size: 0.93rem; font-weight: 500; padding: 0 0.5rem; min-height: 26px; }
+/* Lies over the tool options, because on a small screen there is no room for both. */
+main > .bench { position: relative; }
+.tip { position: absolute; left: 0.6rem; right: 0.6rem; z-index: 2; padding: 0.6rem 0.75rem 0.75rem; background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.tip p, .tip ul { margin: 0; }
+.tip ul { padding-left: 1.1rem; margin: 0.45rem 0; display: grid; gap: 0.25rem; }
+#tip-close { float: right; margin: 0 0 0.2rem 0.6rem; }
 .bench h2 + .note { margin-top: -0.35rem; }
 #seed { width: 8rem; }
 #share-link { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; padding: 0.3rem 0.5rem; min-height: 34px; }

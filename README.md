@@ -49,6 +49,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 
 - [docs/hum.md](docs/hum.md) explains the hum and the materials that change state.
 - `src/sim/materials.ts` holds the invented constants. Start here to change how the game feels.
+- `src/sim/tips.ts` holds a how-to tip for each material. The numbers in them came from firing shots, so check them again after changing the constants.
 - `src/design.ts` defines a design and how it is stored. [docs/design-format.md](docs/design-format.md) describes the format.
 - `src/draw/` is the drawing board. `strokes.ts` holds the tools as plain functions, `shapes.ts` the geometry behind free shapes and the stamps, `piece.ts` what the Move tool picks up, `history.ts` is undo, and `editor.ts` handles the mouse, keyboard and canvas.
 - `src/session.ts` and `src/store.ts` save the open design, in the browser's own database.

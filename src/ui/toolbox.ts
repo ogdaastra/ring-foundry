@@ -31,7 +31,6 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }
     icon: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/>' },
 ];
 
-const TIP_KEY = 'ring-foundry-tips';
 const ERASE = 'Clears cells with any tool. The right mouse button does this too.';
 
 /** The materials and tools on hand. Missions issue them bit by bit, and the sandbox has them all. */
@@ -58,7 +57,9 @@ export class Toolbox {
   private kit: Kit | null = null;
   private shown = 0;
   private pieceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
-  private tip = document.getElementById('tip') as HTMLDetailsElement;
+  private tip = document.getElementById('tip')!;
+  private tipButton = document.getElementById('tip-open') as HTMLButtonElement;
+  private reading = false;
   private stores = Object.assign(document.createElement('p'), { className: 'note', hidden: true });
 
   constructor(private editor: Editor) {
@@ -88,8 +89,8 @@ export class Toolbox {
     this.whole.onchange = () => { settings.whole = this.whole.value === 'all'; };
     this.area.onchange = () => { settings.area = this.area.value as Area; };
     this.gap.oninput = () => { settings.gap = +this.gap.value; this.show(); };
-    try { this.tip.open = localStorage.getItem(TIP_KEY) !== 'shut'; } catch { this.tip.open = true; }
-    this.tip.ontoggle = () => { try { localStorage.setItem(TIP_KEY, this.tip.open ? 'open' : 'shut'); } catch { /* It still opens and shuts. */ } };
+    this.tipButton.onclick = () => { this.reading = !this.reading; this.show(); };
+    document.getElementById('tip-close')!.onclick = () => { this.reading = false; this.show(); this.tipButton.focus(); };
     const doing: Record<string, () => void> = {
       copy: () => editor.copy(), remove: () => editor.remove(), across: () => editor.flip('across'), down: () => editor.flip('down'),
       left: () => editor.turn(-15), right: () => editor.turn(15), bigger: () => editor.resize(1.1), smaller: () => editor.resize(1 / 1.1),
@@ -130,6 +131,7 @@ export class Toolbox {
   private use(tool: Tool) {
     if (!this.hasTool(tool)) return;
     this.editor.settings.tool = tool;
+    this.reading = false; // The tool's options are under it.
     this.show();
   }
 
@@ -184,16 +186,20 @@ export class Toolbox {
     for (const b of this.pieceButtons) b.disabled = !this.editor.piece;
   }
 
-  /** How to use the material in hand. Shut or open, it stays that way for the next one. */
+  /** How to use the material in hand. It stays open while the player looks through the others. */
   private showTip(name?: MaterialName) {
-    this.tip.hidden = !name;
+    this.tipButton.hidden = !name;
+    this.tip.hidden = !name || !this.reading;
+    this.tipButton.setAttribute('aria-expanded', String(!this.tip.hidden));
     if (!name) return;
     const { where, how, test } = TIPS[name];
     const line = (lead: string, text: string) => [Object.assign(document.createElement('b'), { textContent: `${lead} ` }), text];
-    document.getElementById('tip-title')!.textContent = `How to use ${MATERIALS[name].label.toLowerCase()}`;
+    this.tipButton.textContent = `How to use ${MATERIALS[name].label.toLowerCase()}`;
     document.getElementById('tip-where')!.replaceChildren(...line('Where:', where));
     document.getElementById('tip-how')!.replaceChildren(...how.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
     document.getElementById('tip-test')!.replaceChildren(...line('Try it:', test));
+    const note = document.getElementById('material-note')!;
+    this.tip.style.top = `${note.offsetTop + note.offsetHeight + 6}px`;
   }
 
   private key(e: KeyboardEvent) {
@@ -212,6 +218,7 @@ export class Toolbox {
     else if (k >= '1' && +k <= MATERIAL_NAMES.length) this.take(MAT[MATERIAL_NAMES[+k - 1]]);
     else if (k === 'e' || k === '0') this.take(0);
     else if ((k === 'delete' || k === 'backspace') && this.editor.piece) this.editor.remove();
+    else if (k === 'escape' && this.reading) { this.reading = false; this.show(); }
     else if (k === 'i') this.editor.pick();
     else if (k === '[' || k === ']') {
       const by = k === ']' ? 1 : -1;
