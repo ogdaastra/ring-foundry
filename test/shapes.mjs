@@ -18,7 +18,15 @@ try {
     if (drop) await page.mouse.up({ button });
   };
   const click = async (p) => drag([p]);
-  const pick = (name) => page.getByRole('button', { name, exact: true }).click();
+  /** Presses a button. A material on another shelf needs its shelf opened first. */
+  const pick = async (name) => {
+    const button = page.getByRole('button', { name, exact: true, includeHidden: true });
+    for (const shelf of await button.isVisible() ? [] : await page.locator('#shelves button').all()) {
+      await shelf.click();
+      if (await button.isVisible()) break;
+    }
+    await button.click();
+  };
   const file = () => page.evaluate(() => JSON.stringify(window.ringFoundry.toFile({ name: '', seed: 1, ...window.ringFoundry.editor.drawing })));
   const count = (id) => page.evaluate((m) => window.ringFoundry.editor.drawing.cells.reduce((n, c) => n + (c === m ? 1 : 0), 0), id);
   const sparks = () => page.evaluate(() => window.ringFoundry.editor.drawing.sparks.length);
@@ -74,7 +82,6 @@ try {
   // Move, turn, resize and copy.
   await pick('Stamp');
   await page.selectOption('#stamp', 'heart');
-  await pick('Hum');
   await pick('Wax');
   await drag([[-72, 0], [-72, -12]]);
   const heart = await count(8);
