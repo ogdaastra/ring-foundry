@@ -47,7 +47,7 @@ export const CHAPTER6: Mission[] = [
     brief: 'Both sides will check this one. It needs a real core and a hard squeeze, so nobody can call it a toy. And the chain must never reach 1, not even at the worst moment.',
     goals: [
       atLeast('core', 450),
-      squeezed(2.4),
+      squeezed(2.35),
       { text: 'Best chain 0.99 or less', read: (f) => f.shot && bestChain(f.shot), most: 0.99, places: 2 },
       { text: 'Score 0.0', read: (f) => f.shot?.score, most: 0, places: 1 },
     ],
