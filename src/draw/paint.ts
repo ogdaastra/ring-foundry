@@ -18,6 +18,14 @@ const HATCH: Record<number, (x: number, y: number) => boolean> = {
   [MAT.fuel]: (x) => mod(x, 3) < 0.8,
   [MAT.sponge]: (x, y) => mod(x + y, 5) < 0.9 || mod(x - y, 5) < 0.9,
   [MAT.foam]: (x, y) => Math.hypot(mod(x, 6) - 3, mod(y, 6) - 3) < 0.8 || Math.hypot(mod(x + 3, 6) - 3, mod(y + 3, 6) - 3) < 0.8,
+  [MAT.wax]: (x, y) => Math.abs(mod(y, 5) - 2.5 + Math.sin(x * 0.9)) < 0.45,
+  [MAT.clay]: (x, y) => mod(y, 4) < 0.8 || mod(x + (mod(y, 8) < 4 ? 0 : 4), 8) < 0.8,
+  [MAT.bell]: (x, y) => { const r = Math.hypot(mod(x, 7) - 3.5, mod(y, 7) - 3.5); return r > 1.6 && r < 2.5; },
+  [MAT.echo]: (x, y) => mod(Math.abs(mod(x, 6) - 3) + y, 4) < 0.9,
+  [MAT.lens]: (x, y) => Math.abs(mod(x, 5) - 2.5) + Math.abs(mod(y, 5) - 2.5) < 1.2,
+  [MAT.hush]: (x, y) => mod(x, 4) < 0.8 && mod(y, 4) < 2.2 || mod(y + 2, 4) < 0.8 && mod(x + 1, 4) < 2.2,
+  [MAT.lantern]: (x, y) => { const [u, v] = [Math.abs(mod(x, 6) - 3), Math.abs(mod(y, 6) - 3)]; return Math.min(u, v) < 0.45 && Math.max(u, v) < 2.2; },
+  [MAT.lode]: (x, y) => mod(x, 6) < 3 ? mod(y, 6) < 1 : mod(y + 3, 6) < 1,
 };
 
 const COLOUR: Record<number, number[]> = {};
