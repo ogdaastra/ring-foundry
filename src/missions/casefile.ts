@@ -59,13 +59,20 @@ export class CaseFile {
       make('h2', { textContent: letter.subject }),
       ...letter.text.map((textContent) => make('p', { textContent })),
       make('p', { className: 'signed', textContent: from.name }),
-      make('div', { className: 'row' }, button('Put it in the file', () => this.letterBox.close(), 'next')),
+      make('div', { className: 'row' }, button('Put it in the file', () => this.letterBox.close(), 'next'), ...(letter.id === 'museum' ? [this.museumDoor()] : [])),
     );
     this.letterBox.showModal();
     this.letterBox.scrollTop = 0;
     this.progress.markRead(letter.id);
     this.hooks.changed();
     if (this.box.open && this.tabs.get('letters')!.getAttribute('aria-pressed') === 'true') this.fill('letters');
+  }
+
+  /** The story ends with the Foundry becoming the museum, so its last letter opens the door. */
+  private museumDoor() {
+    const door = button('Walk round the museum', () => { this.letterBox.close(); this.box.close(); });
+    door.dataset.room = 'museum';
+    return door;
   }
 
   private fill(tab: Tab) {

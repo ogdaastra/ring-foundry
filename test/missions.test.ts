@@ -7,6 +7,7 @@ import { CITATIONS } from '../src/missions/citations';
 import { LETTERS, arrived } from '../src/missions/letters';
 import { dayKey, measure, order, orderById, orderOfDay, orderRecord } from '../src/missions/orders';
 import { FIRED } from '../src/missions/orders-data';
+import { suits } from '../src/report';
 import { Progress } from '../src/missions/progress';
 import { BOARD, type Design } from '../src/sim/board';
 import { MAT, type MaterialName } from '../src/sim/materials';
@@ -232,5 +233,15 @@ describe('progress', () => {
     p.finish('a', 1, true);
     expect(p.best('a')).toBe(1);
     expect(() => p.keep('a', toFile(emptyDesign()))).toThrow();
+  });
+});
+
+describe('advice', () => {
+  it('leaves out words a goal rules out', () => {
+    const { goals } = MISSIONS[0];
+    const avoid = goals.flatMap((g) => g.avoid ?? []);
+    expect(suits('Draw a ring of charge on the outside.', avoid)).toBe(false);
+    expect(suits('Use a thicker core.', avoid)).toBe(true);
+    expect(suits('Use a heavier shellac.', avoid)).toBe(true);
   });
 });

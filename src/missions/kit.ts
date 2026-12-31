@@ -41,12 +41,12 @@ const words = (n: number) => n.toLocaleString('en');
 export const score = (least: number): Goal => ({ text: `Score ${least} or more`, read: (f) => f.shot?.score, least, places: 1 });
 export const squeezed = (least: number): Goal => ({ text: `Core squeeze ${least.toFixed(2)} or more`, read: (f) => f.shot && bestSqueeze(f.shot), least, places: 2 });
 export const restAtMost = (most: number): Goal => ({ text: `Chain at rest ${most.toFixed(2)} or less`, read: (f) => f.rest, most, places: 2 });
-export const atMost = (material: MaterialName, most: number): Goal => ({ text: `At most ${words(most)} cells of ${named(material)}`, read: (f) => count(f.design, material), most });
+export const atMost = (material: MaterialName, most: number): Goal => ({ text: `At most ${words(most)} cells of ${named(material)}`, read: (f) => count(f.design, material), most, avoid: [`more ${named(material)}`, `thicker ${named(material)}`] });
 export const atLeast = (material: MaterialName, least: number): Goal => ({ text: `At least ${words(least)} cells of ${named(material)}`, read: (f) => count(f.design, material), least });
-export const without = (material: MaterialName): Goal => ({ text: `No ${named(material)}`, read: (f) => count(f.design, material), most: 0 });
+export const without = (material: MaterialName): Goal => ({ text: `No ${named(material)}`, read: (f) => count(f.design, material), most: 0, avoid: [named(material)] });
 export const costAtMost = (most: number): Goal => ({ text: `Costs ${words(most)} crowns or less`, read: (f) => cost(f.design), most });
 export const weighsAtMost = (most: number): Goal => ({ text: `Weighs ${words(most)} or less`, read: (f) => weight(f.design), most });
-export const sparksAtMost = (most: number): Goal => ({ text: most === 1 ? 'One spark' : `At most ${most} sparks`, read: (f) => f.design.sparks.length, most });
+export const sparksAtMost = (most: number): Goal => ({ text: most === 1 ? 'One spark' : `At most ${most} sparks`, read: (f) => f.design.sparks.length, most, avoid: ['more sparks'] });
 export const fuelBurned = (least: number): Goal => ({ text: `${least}% of the fuel burned, or more`, read: (f) => f.shot && f.shot.fuelShare * 100, least });
 
 export const glows = (least: number): Goal => ({ text: `Lantern ${least}% lit, or more`, read: (f) => f.shot && highest(f.shot, 'glow') * 100, least });

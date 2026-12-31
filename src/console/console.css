@@ -171,3 +171,9 @@ dialog.wide-window { width: min(78rem, 96vw); height: 90vh; max-height: 90vh; ov
   #test-report { position: static; width: 100%; max-height: none; overflow: visible; box-shadow: none; padding: 0; background: none; }
   .sheet { box-shadow: none; padding: 0; background: none; }
 }
+
+/* A small laptop at 150% has about 680 pixels to give. */
+@media (max-height: 740px) {
+  .recorder { flex-basis: 130px; min-height: 126px; }
+  [data-mode='done'] .readings { gap: 0.4rem; }
+}

@@ -1,0 +1,16 @@
+.welcome { width: min(50rem, 94vw); padding: 1.6rem; gap: 1.6rem; align-items: center; }
+.welcome[open] { display: grid; grid-template-columns: 13rem minmax(0, 1fr); }
+.welcome canvas { width: 100%; background: #090a0b; border-radius: 50%; box-shadow: 0 0 0 5px var(--bakelite); }
+.welcome > div { display: grid; gap: 0.9rem; }
+.welcome h2 { font-size: 1.7rem; line-height: 1.1; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.choices button { display: grid; gap: 0.2rem; align-content: start; text-align: left; padding: 0.7rem 0.9rem; }
+.choices strong { font-size: 1.1rem; }
+.choices span { font-weight: 500; }
+.choices .next { background: #ffb547; border-color: #8a5410; color: #231703; }
+.plain { min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; text-decoration: underline; color: inherit; }
+@media (max-width: 700px) {
+  .welcome[open] { grid-template-columns: minmax(0, 1fr); }
+  .welcome canvas { display: none; }
+  .choices { grid-template-columns: 1fr; }
+}

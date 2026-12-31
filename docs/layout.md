@@ -27,3 +27,11 @@ Use the names in `src/style.css`, not fixed colours: `--ground`, `--panel`, `--w
 ## Events
 
 `src/game.ts` lists them. A shot sends `count` (each beat), `fired`, `readings` (in batches), then `shot`. `cleared` comes when a count is held, a shot is stopped, or the player goes back to the board.
+
+## Rooms and first visits
+
+While a 3D room is open the board stands still and is quiet, and a countdown is called off. `setUpRooms` tells `src/main.ts` when the player leaves and comes back.
+
+`src/welcome.ts` greets somebody who has no progress, no design and no shared link. Everything else that opens by itself should wait for a press.
+
+A mission's goals can name words in `avoid`. Reports and warnings that use one of them, or a material the mission has not issued, are left out.

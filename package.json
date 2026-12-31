@@ -17,7 +17,8 @@
     "test:missions": "node test/missions.mjs",
     "test:rooms": "node test/rooms.mjs",
     "test:campaign": "node test/campaign.mjs",
-    "test:console": "node test/console.mjs"
+    "test:console": "node test/console.mjs",
+    "test:whole": "node test/whole.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

@@ -108,3 +108,6 @@ body:not([data-mode='done']) .slip { pointer-events: none; opacity: 0.6; }
 @media (max-width: 700px) {
   [data-place='missions'] main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
 }
+
+/* The way out of being stuck stays in sight, however long the mission is. */
+.help { position: sticky; bottom: -0.75rem; margin: 0 -0.95rem; padding: 0.5rem 0.95rem; background: var(--ground); box-shadow: 0 -8px 8px -6px var(--ground); }

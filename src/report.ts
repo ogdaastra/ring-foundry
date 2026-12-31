@@ -4,6 +4,9 @@ import type { ShotResult } from './sim/sim';
 
 export interface Report { verdict: string; why: string; tip: string }
 
+/** Whether advice keeps clear of these words. Missions ban what their goals rule out and what has not been issued yet. */
+export const suits = (advice: string, avoid: readonly string[]) => !avoid.some((word) => new RegExp(`\\b${word}s?\\b`, 'i').test(advice));
+
 export interface Arrival {
   /** Time between the first and last arrival of the burn at the inside of the charge. */
   gap: number;

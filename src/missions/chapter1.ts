@@ -13,7 +13,7 @@ export const CHAPTER1: Mission[] = [
     brief: 'The chain number says what a reaction will do. Below 1 it dies away, and above 1 it grows. A bigger core lets fewer chain particles escape. Draw this one big enough to reach 1. You do not need to fire it.',
     goals: [
       { text: 'Chain at rest 1.00 or more', read: (f) => f.rest, least: 1, places: 2 },
-      { text: 'Nothing on the board but core', read: (f) => notCore(f.design), most: 0, quiet: true },
+      { text: 'Nothing on the board but core', read: (f) => notCore(f.design), most: 0, quiet: true, avoid: ['shell', 'charge'] },
     ],
     extra: atMost('core', 1150),
     hint: 'Pick Core and the Ring tool. Press at the edge of the core and drag out to the dashed line.',

@@ -3,7 +3,7 @@ import { toFile } from '../design';
 import type { Game } from '../game';
 import { hasSharedDesign } from '../share/link';
 import { VIEW_CELLS } from '../sim/board';
-import { MATERIALS } from '../sim/materials';
+import { MATERIALS, MATERIAL_NAMES } from '../sim/materials';
 import { CHAPTERS, MISSIONS, chapterOf, isOpen, kitFor, missionById, nextMission } from './campaign';
 import { CaseFile } from './casefile';
 import { CITATIONS, type Citation } from './citations';
@@ -91,7 +91,7 @@ export async function startMissions(game: Game) {
   const hintButton = button('Hint', () => showHint(hint.hidden !== false));
   const again = button('Start over', startOver);
   card.append(chapter, pickRow, title, result, says, brief, issued, make('h3', { textContent: 'Goals' }), goals, prices,
-    make('h3', { textContent: 'Extra' }), extra, bestLine, make('div', { className: 'row' }, hintButton, again), hint);
+    make('h3', { textContent: 'Extra' }), extra, bestLine, make('div', { className: 'row help' }, hintButton, again), hint);
 
   /** The speed check fires whatever is on the board, so nothing may replace it until it ends. */
   const ready = () => document.body.dataset.mode !== 'checking';
@@ -160,7 +160,11 @@ export async function startMissions(game: Game) {
     card.hidden = !mission;
     calmDown();
     showBadge();
-    game.limit(mission && !isOrder(mission) ? kitFor(mission, best) : null);
+    const kit = mission && !isOrder(mission) ? kitFor(mission, best) : null;
+    game.limit(kit, [
+      ...(kit ? MATERIAL_NAMES.filter((n) => !kit.materials.includes(n)).map((n) => MATERIALS[n].label.toLowerCase()) : []),
+      ...(mission?.goals ?? []).flatMap((g) => g.avoid ?? []),
+    ]);
     if (!mission) return showHint(false);
     title.textContent = isOrder(mission) ? mission.title : `${MISSIONS.indexOf(mission) + 1}. ${mission.title}`;
     const from = PEOPLE[mission.from];
@@ -229,7 +233,10 @@ export async function startMissions(game: Game) {
     extra.replaceChildren(more);
     const top = best(now.id);
     bestLine.textContent = top === undefined ? '' : `Your best: ${shown(now.extra, top)}`;
-    if (all !== !!result.childElementCount) result.replaceChildren(...(all ? done(now) : []));
+    if (all !== !!result.childElementCount) {
+      result.replaceChildren(...(all ? done(now) : []));
+      if (all) card.scrollTop = 0;
+    }
     if (top !== before) {
       if (before === undefined) { showPicks(); showBadge(); }
       for (const c of CITATIONS) if (c.record?.(best, orders())) award(c);
@@ -283,4 +290,5 @@ export async function startMissions(game: Game) {
   const last = missionById(progress.open) ?? orderById(progress.open);
   if (last && !hasSharedDesign()) await open(last);
   else showPlace();
+  return { begin: () => toMissions.click() };
 }

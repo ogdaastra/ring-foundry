@@ -41,7 +41,7 @@ export class Toolbox {
     }
     document.getElementById('tools')!.append(...this.tools.values());
     MATERIAL_NAMES.forEach((name, i) => {
-      const b = this.button('', MATERIALS[name].label, `${MATERIALS[name].label} (${i + 1})`, () => this.take(MAT[name]));
+      const b = this.button('', MATERIALS[name].label, i < 9 ? `${MATERIALS[name].label} (${i + 1})` : MATERIALS[name].label, () => this.take(MAT[name]));
       b.prepend(swatch(MAT[name]));
       this.swatches.set(MAT[name], b);
     });

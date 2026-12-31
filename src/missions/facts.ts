@@ -22,6 +22,8 @@ export interface Goal {
   most?: number;
   /** Decimal places shown. The number is judged as shown, so 0.996 counts as 1.00. */
   places?: number;
+  /** Words that advice may not use while this goal is asked for, so the shot report never argues with the mission. */
+  avoid?: string[];
   /** Set when the number itself says nothing useful to the player. */
   quiet?: boolean;
 }

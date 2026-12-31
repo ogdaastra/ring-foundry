@@ -29,6 +29,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |
 | `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first |
+| `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first |
 | `npm run test:gpu` | Real shots in Chrome on the software graphics device. Build first |
 
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
@@ -50,6 +51,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - `src/sim/sim.ts` runs it and reads the results back.
 - `src/console/` is the control room: countdown, dials, lamps, chart recorder, typed report and shot log. It listens to `src/game.ts` and never changes a shot. [docs/layout.md](docs/layout.md) says where things go on the page.
 - `src/fx/` is how a shot looks and sounds. `air.ts` adds an invented gas that the materials push and heat, for shock waves, smoke and haze. `recorder.ts` keeps copies of the simulation, and replays by running the real steps again. `looks.ts` and `screen.ts` draw the light. `timeline.ts` turns readings into camera shake and sound, which `sound.ts` makes from noise and tones. `show.ts` ties them together. All of it only watches: it cannot change a score.
+- `src/welcome.ts` is the first thing a new player sees.
 - `src/report.ts` explains each shot in plain words.
 - `src/rooms/` holds the two 3D rooms, drawn with three.js and WebGL. Their code only runs when a room is opened. `log.ts` remembers the newest shots and the best designs in this browser.
   - `range/` is the test range. `burst.ts` turns the measured shot into an invented burst, `plume.ts` works out the smoke, `shaders.ts` draws it and `land.ts` is the desert. Every picture depends only on the time, so a shot can be played slowly or backwards.

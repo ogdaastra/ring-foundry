@@ -21,7 +21,7 @@ import { passes } from './missions/facts';
 import { measure, orderById } from './missions/orders';
 import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
-import { explain } from './report';
+import { explain, suits } from './report';
 import { setUpRooms } from './rooms/index';
 import { Session } from './session';
 import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
@@ -29,8 +29,10 @@ import { MAT, MATERIALS } from './sim/materials';
 import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
 import { receiveLinks, setUpSharing } from './share/share';
 import { Store } from './store';
+import { speaker } from './fx/sound';
 import { Library } from './ui/library';
 import { Toolbox } from './ui/toolbox';
+import { isNew, welcome } from './welcome';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('board');
@@ -57,6 +59,10 @@ let lastFrame = 0;
 let dirty = true;
 /** Bumped whenever the board is reloaded, so stale async work can tell. */
 let round = 0;
+/** Set while the player is in one of the 3D rooms. The shot waits for them. */
+let away = false;
+/** Words the open mission rules out of any advice. */
+let avoid: readonly string[] = [];
 /** Set while a change to the drawing has not reached the simulator yet. */
 let waiting = 0;
 
@@ -68,7 +74,7 @@ const game: Game = {
   show: async (next, keep) => opened(await session.openNew(next, keep)),
   save: () => session.saveOwn(editor.drawing),
   leave: async () => opened(await session.restore()),
-  limit: (kit) => toolbox.limit(kit),
+  limit: (kit, words = []) => { avoid = words; toolbox.limit(kit); showDrawing(); },
 };
 
 const seedBox = $<HTMLInputElement>('seed');
@@ -134,7 +140,7 @@ function showDrawing() {
   $<HTMLButtonElement>('redo').disabled = !editor.canRedo;
   $<HTMLButtonElement>('clear').disabled = empty && !editor.drawing.sparks.length;
   $('start').hidden = !empty;
-  $('checks').replaceChildren(...checkDrawing(editor.drawing).map((text) => {
+  $('checks').replaceChildren(...checkDrawing(editor.drawing).filter((text) => suits(text, avoid)).map((text) => {
     const li = document.createElement('li');
     li.textContent = text;
     return li;
@@ -221,6 +227,7 @@ function finish() {
   if (!sim) return;
   const shot = sim.summarise(readings);
   const report = explain(boardOf(editor.drawing), rest, shot);
+  if (!suits(report.tip, avoid)) report.tip = 'Press Hint on the mission card for one way through.';
   const { verdict, why, tip } = report;
   const h = document.createElement('h3');
   h.textContent = `${verdict}. Score ${shot.score.toFixed(1)}`;
@@ -248,7 +255,7 @@ async function collect() {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
-  if (!sim || mode === 'checking') return;
+  if (!sim || away || mode === 'checking') return;
   // Speed only changes how many steps run per second. It never changes a step.
   const elapsed = Math.min(now - lastFrame, 100) / 1000;
   lastFrame = now;
@@ -352,6 +359,7 @@ function broke(error: unknown) {
 }
 
 async function startSim() {
+  $('rest-note').textContent = 'Warming up the graphics card…';
   try {
     const mine = await Simulator.create();
     mine.device.lost.then((info) => { if (sim === mine) broke(info.message); });
@@ -387,8 +395,14 @@ async function start() {
     gone: async () => opened(await session.openNew(PRESETS[0].design)),
   });
   setUpSharing(game);
-  setUpRooms(game);
-  if (!await receiveLinks(game).open()) opened(await session.restore());
+  setUpRooms(game, (gone) => {
+    away = gone;
+    if (gone && mode === 'counting') putOnBoard();
+    if (gone) speaker.hush();
+    dirty = true;
+  });
+  const linked = await receiveLinks(game).open();
+  if (!linked) opened(await session.restore());
   $('designs').onclick = () => { library.show().catch(console.error); };
   $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
   nameBox.onchange = () => {
@@ -402,7 +416,9 @@ async function start() {
   const { seek } = startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]), detail: () => ({ quality: quality(), perCell: PARTICLES_PER_CELL[quality()] }) });
   game.on('playhead', ({ reading: { time } }) => seek(time));
   startEffects(game);
-  await startMissions(game);
+  const { begin } = await startMissions(game);
+  // It also covers the moment the graphics card needs to get ready.
+  if (!linked && !session.id && isNew()) welcome(begin);
   await startSim();
   requestAnimationFrame(frame);
 }

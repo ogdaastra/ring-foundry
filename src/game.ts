@@ -40,8 +40,11 @@ export interface Game {
   save: () => Promise<void>;
   /** Reopens the design the player had saved last, or the first starter. */
   leave: () => Promise<void>;
-  /** Shows only these materials and tools in the toolbox, or everything for null. */
-  limit: (kit: Kit | null) => void;
+  /**
+   * Shows only these materials and tools in the toolbox, or everything for null.
+   * Reports and warnings that use a word in `avoid` are left out.
+   */
+  limit: (kit: Kit | null, avoid?: readonly string[]) => void;
   /** Listens for an event. Returns a function that stops listening. */
   on: <K extends keyof GameEvents>(event: K, listener: (detail: GameEvents[K]) => void) => () => void;
 }
