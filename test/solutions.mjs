@@ -98,8 +98,8 @@ export const SOLUTIONS = {
     extra: rings(16, ['fuel', 5], ['core', 8], ['mirror', 5], ['shell', 5], ['charge', 45]),
   },
   number: {
-    pass: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 24]),
-    extra: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 25]),
+    pass: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 25]),
+    extra: rings(16, ['core', 10], ['mirror', 5], ['shell', 5], ['charge', 24]),
   },
   sponge: {
     pass: rings(16, ['core', 12], ['shell', 6], ['sponge', 5], ['charge', 32]),
