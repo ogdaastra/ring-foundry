@@ -15,6 +15,7 @@
     "test:missions": "node test/missions.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "@webgpu/types": "^0.1.74",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
@@ -24,6 +25,7 @@
   },
   "dependencies": {
     "@fontsource/courier-prime": "^6.0.1",
-    "@fontsource/saira-semi-condensed": "^6.0.1"
+    "@fontsource/saira-semi-condensed": "^6.0.1",
+    "three": "^0.188.0"
   }
 }
