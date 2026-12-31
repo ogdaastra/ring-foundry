@@ -149,7 +149,8 @@ describe('stored designs', () => {
     expect(packCells(cells)).toBe('AICBAgEDAGUHAQCX_gE');
     expect(unpackCells('AICBAgEDAGUHAQCX_gE')).toEqual(cells);
     // New materials may join at the end, but these ids never change.
-    expect(MAT).toMatchObject({ void: 0, core: 1, shell: 2, mirror: 3, charge: 4, fuel: 5, sponge: 6, foam: 7 });
+    expect(MAT).toMatchObject({ void: 0, core: 1, shell: 2, mirror: 3, charge: 4, fuel: 5, sponge: 6, foam: 7,
+      wax: 8, clay: 9, bell: 10, echo: 11, lens: 12, hush: 13, lantern: 14, lode: 15 });
   });
 
   it('are refused when damaged', () => {

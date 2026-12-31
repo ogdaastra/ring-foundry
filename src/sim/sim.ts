@@ -64,7 +64,7 @@ interface Painter { pipeline: GPURenderPipeline; group: GPUBindGroup }
 
 const LOG_FLOATS = W.LOG_VECS * 4;
 const LOG_ROW = LOG_FLOATS * 4;
-const HUM_CELL = 24;
+const HUM_CELL = 16;
 /** Buffers by their binding number in the shaders. */
 const NAMES = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view', 'stir', 'hum'];
 
@@ -117,14 +117,14 @@ export class Simulator {
     make('mats', MAT_SLOTS * MAT_FLOATS * 4, UNIFORM | COPY_DST);
     make('particles', MAX_PARTICLES * FLOATS_PER_PARTICLE * 4, STORAGE | COPY_DST | COPY_SRC);
     make('nodes', W.N * W.N * 12, STORAGE | COPY_DST);
-    make('globals', 32, STORAGE | COPY_DST | COPY_SRC);
+    make('globals', 48, STORAGE | COPY_DST | COPY_SRC);
     make('flow', W.N * W.N * 8, STORAGE | COPY_DST);
     make('coarse', W.M * W.M * 12, STORAGE | COPY_DST);
     make('phi', W.M * W.M * 4, STORAGE | COPY_DST | COPY_SRC);
     make('tally', W.TALLIES * 4, STORAGE | COPY_DST);
     make('field', W.M * W.M * 16, STORAGE | COPY_DST);
     make('log', W.MAX_STEPS * LOG_ROW, STORAGE | COPY_DST | COPY_SRC);
-    make('stir', W.M * W.M * 16, STORAGE | COPY_DST);
+    make('stir', W.M * W.M * 20, STORAGE | COPY_DST);
     make('hum', W.M * W.M * HUM_CELL, STORAGE | COPY_DST | COPY_SRC);
     make('view', 32, UNIFORM | COPY_DST);
     d.queue.writeBuffer(this.buf.mats, 0, packMaterials());
@@ -247,7 +247,7 @@ export class Simulator {
     this.device.queue.writeBuffer(this.buf.globals, 0, new Float32Array([0, 0.05, TUNING.startLevel, 0]));
     // Keep `made` (word 4) when firing, so the settled reaction field carries straight on.
     if (hold) this.device.queue.writeBuffer(this.buf.globals, 16, new Float32Array(1));
-    this.device.queue.writeBuffer(this.buf.globals, 20, new Uint32Array(3));
+    this.device.queue.writeBuffer(this.buf.globals, 20, new Uint32Array(7));
   }
 
   /** Settles the chain reading for a design at rest and returns it. */
