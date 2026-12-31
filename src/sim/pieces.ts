@@ -10,8 +10,8 @@ export const LAYERS = 4;
 /** Pieces closer than this many cells count as neighbours. */
 const NEAR = 3;
 
-/** The layer of each cell, from 0 to LAYERS - 1. */
-export function layersOf(cells: Uint8Array): Uint8Array {
+/** Numbers every patch of one material, from 0. Empty cells get -1. */
+export function piecesOf(cells: Uint8Array): { piece: Int32Array; sizes: number[] } {
   const piece = new Int32Array(cells.length).fill(-1);
   const sizes: number[] = [];
   for (let start = 0; start < cells.length; start++) {
@@ -35,6 +35,12 @@ export function layersOf(cells: Uint8Array): Uint8Array {
     }
     sizes.push(size);
   }
+  return { piece, sizes };
+}
+
+/** The layer of each cell, from 0 to LAYERS - 1. */
+export function layersOf(cells: Uint8Array): Uint8Array {
+  const { piece, sizes } = piecesOf(cells);
   // How much of its edge each piece shares with each neighbour.
   const touch = sizes.map(() => new Map<number, number>());
   cells.forEach((id, i) => {

@@ -222,6 +222,12 @@ function putOnBoard() {
     rest = value;
     $('rest-note').textContent = isEmpty() ? '' : !editor.drawing.cells.includes(MAT.core) ? 'The chain only grows above 1, and it needs a core.' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
+    // Each separate piece has a chain of its own, and the dial shows the highest.
+    sim?.chainOfPieces(editor.drawing.cells).then((all) => {
+      if (mine !== round || all.length < 2) return;
+      const more = all.length > 5 ? ` and ${all.length - 5} more` : '';
+      $('rest-note').textContent = `${all.length} separate pieces of core, each with its own chain: ${all.slice(0, 5).map((v) => v.toFixed(2)).join(', ')}${more}.`;
+    }).catch(broke);
     tell('rest', { design: design(), chain: value });
   }).catch(broke);
 }

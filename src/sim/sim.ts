@@ -4,7 +4,7 @@ import {
   type Design, type ParticleSet, type Quality,
 } from './board';
 import { DEEP_FLOATS, DEEP_FROM, DEEP_NAMES, packDeep, usesDeep, type DeepName } from './deep';
-import { LAYERS } from './pieces';
+import { LAYERS, piecesOf } from './pieces';
 import * as D from './deep-shaders';
 import * as W from './shaders';
 
@@ -302,6 +302,20 @@ export class Simulator {
     this.encodeSteps(rounds);
     const g = await this.readBuffer(this.buf.globals, 32);
     return gen === this.generation ? new Float32Array(g)[3] : NaN;
+  }
+
+  /** With the deep rules, the resting chain of each separate piece of core, highest first. Call after chainAtRest. */
+  async chainOfPieces(cells: Uint8Array): Promise<number[]> {
+    if (!this.deep) return [];
+    const own = new Float32Array(await this.readBuffer(this.buf.own, this.buf.own.size));
+    const { piece } = piecesOf(cells);
+    const best = new Map<number, number>();
+    cells.forEach((id, i) => {
+      if (id !== MAT.core) return;
+      const chain = own[(((i / W.N) >> 1) * W.M + ((i % W.N) >> 1)) * 4 + 1];
+      best.set(piece[i], Math.max(best.get(piece[i]) ?? 0, chain));
+    });
+    return [...best.values()].sort((a, b) => b - a);
   }
 
   /** Releases a loaded design. Call after chainAtRest so the reaction field is settled. An endless shot never ends by itself. */

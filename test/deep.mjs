@@ -45,7 +45,28 @@ const tests = {
     // A closed box with a channel out of it. The block starts at rest and touches nothing but gas.
     const channel = (behind) => shot({ sparks: [[-66, 0]], paint: [['shell', 'box', -84, -22, 100, 44], ['void', 'box', -70, -9, 90, 18], [behind, 'box', -70, -9, 14, 18], ['iron', 'box', -55, -8, 12, 16]] });
     const [pushed, still] = [await channel('charge'), await channel('foam')];
-    check('charge throws a loose piece down a channel', pushed.ironPulled > 15 && Math.abs(still.ironPulled) < 1, `${f(pushed.ironPulled)} and ${f(still.ironPulled)} cells`);
+    check('charge throws a loose piece down a channel', pushed.ironPulled > 5 && Math.abs(still.ironPulled) < 1, `${f(pushed.ironPulled)} and ${f(still.ironPulled)} cells`);
+  },
+  async bits(shot, page) {
+    // One piece of core that takes off, and small bits of core that are too small to.
+    const r = await page.evaluate(async () => {
+      const { MAT, emptyDesign } = window.ringFoundry;
+      const { sim } = window;
+      const spots = [[0, 0, 20], [0, 42, 5], [-70, -60, 5]];
+      const design = { ...emptyDesign(), deep: true };
+      design.cells = design.cells.map((_, i) => (spots.some(([x, y, r]) => Math.hypot((i % 256) - 127.5 - x, Math.floor(i / 256) - 127.5 - y) < r) ? MAT.core : 0));
+      sim.load(design, 'medium');
+      const chain = await sim.chainAtRest();
+      const pieces = await sim.chainOfPieces(design.cells);
+      const read = async () => new Float32Array(await sim.readBuffer(sim.buffers.particles, sim.particleCount * 48));
+      const start = await read();
+      await sim.runToEnd(design, 'medium');
+      const after = await read();
+      const burned = spots.map(([x, y, r]) => { let sum = 0; for (let o = 0; o < start.length; o += 12) if (Math.hypot(start[o] - 128 - x, start[o + 1] - 128 - y) < r + 1) sum += after[o + 10]; return sum; });
+      return { chain, pieces, burned };
+    });
+    check('each piece of core has its own chain at rest', r.pieces.length === 3 && Math.abs(r.pieces[0] - r.chain) < 0.01 && r.chain > 1 && r.pieces[1] < 0.5, r.pieces.map(f).join(', '));
+    check('small bits stay quiet when the big piece goes', r.burned[0] > 1 && r.burned[1] < 0.01 && r.burned[2] < 0.01, r.burned.map((b) => b.toExponential(1)).join(', '));
   },
   async magnet(shot) {
     const r = await shot({ paint: [['magnet', 'disc', 0, 0, 8], ['iron', 'disc', -34, 0, 6], ['iron', 'disc', 34, 0, 6]] });

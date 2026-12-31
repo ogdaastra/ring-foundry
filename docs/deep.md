@@ -31,7 +31,13 @@ Every separate patch of one material is a piece. `src/sim/pieces.ts` puts pieces
 
 Charge that has burned becomes gas. While it is shut in it keeps making more push, up to a limit, and it cools only once it has room to spread. So a charge behind a loose piece in a channel throws it, and a charge in the open does not. A thin wall round a charge bursts, and then the push is gone.
 
-A shot goes on while something solid is still on its way or while the chain is growing, for up to eight times the usual limit. Older rules always stop at 90.
+A shot goes on while something solid is still on its way or while the chain is growing, for up to eight times the usual limit. Older rules always stop at 90. Shots in the sandbox run until Stop is pressed, unless Settings says otherwise. Replay and graphs then cover the first 30,000 steps.
+
+## A chain for each piece
+
+With the old rules one chain number covers the whole board, so once any core took off, every bit of core burned with it. With the deep rules each separate piece of core has its own chain and its own reaction level. Small bits lose too many chain particles to grow, so they stay quiet. Pieces close together lend each other a little. Pieces that touch become one, at the level of the livelier one, and pieces that break apart go their own ways.
+
+The dial and the `chain` reading show the highest. When there is more than one piece, the design board lists each piece's resting chain.
 
 ## One rule for changing
 
