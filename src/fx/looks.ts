@@ -62,7 +62,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   }
   // From id 8 up, burned means how far a piece has turned. Lanterns fill with light, and bells ring.
   if (id == 14u) { light += mats[id].g.xyz * p.burned * (1.1 + 0.3 * luck); }
-  if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.35; }
+  if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.2; }
   // Squeezed material that has not caught yet glows faintly in its own colour.
   light += mats[id].c.xyz * 0.05 * max(1.0 / p.volume - 1.6, 0.0);
   let speed = length(p.pv.zw);
@@ -304,7 +304,7 @@ fn fs(in: Out) -> @location(0) vec4f {
   let steel = read(plate, (cell - ${N / 2}.0) / 256.0 + 0.5 + off);
   let slope = (steel.yz - 0.5) * 2.0;
   let lamp = 0.30 * (1.0 - 0.55 * length(in.uv - 0.5)) * (1.0 + 2.2 * dot(slope, vec2f(0.5, 0.7)));
-  let lit = 4.0 * far * (1.0 + 5.0 * dot(slope, toward) + steel.w * 0.4);
+  let lit = 6.0 * far * (1.0 + 5.0 * dot(slope, toward) + steel.w * 0.4);
   let scour = clamp(d.w, 0.0, 1.0);
   var ground = (vec3f(0.80, 0.90, 1.0) * lamp + lit * 0.8) * steel.x * (1.0 - 0.38 * scour * (0.6 + 0.4 * noise(cell * 0.8)));
   // Heat soaked into the plate glows red after the fire has gone.
@@ -317,14 +317,14 @@ fn fs(in: Out) -> @location(0) vec4f {
   let shape = clamp(dot(rise / (1.0 + length(rise)), vec2f(0.55, 0.75)), -0.6, 0.6);
   let grain = 0.94 + 0.12 * hash(floor(cell * 3.0));
   let cold = clamp(1.0 - hot * 0.4, 0.0, 1.0) * c.a;
-  c = vec4f(c.rgb * mix(1.0, (1.0 + 0.55 * shape) * grain, cold) + far * c.a * 0.22, c.a);
+  c = vec4f(c.rgb * mix(1.0, 0.84 * (1.0 + 0.6 * shape) * grain, cold) + far * c.a * 0.22, c.a);
 
   var out = ground * (1.0 - clamp(c.a, 0.0, 1.0)) + c.rgb;
   // Smoke and dust hide what is under them and catch the light.
-  let curl = 0.55 + 0.9 * noise(cell * 0.35 + b.xy * 3.0) * noise(cell * 0.9 + 17.0) + 0.25 * noise(cell * 2.1);
-  let fog = 1.0 - exp(-(d.x * 0.5 + d.y * 0.55) * curl);
+  let curl = 0.5 + 0.75 * noise(cell * 0.11 + b.xy * 2.0) + 0.4 * noise(cell * 0.31 + 17.0) * noise(cell * 0.8) ;
+  let fog = 1.0 - exp(-(d.x * 0.5 + d.y * 0.75) * curl);
   let tint = mix(vec3f(0.62, 0.60, 0.58), vec3f(0.34, 0.30, 0.28), d.x / (d.x + d.y + 0.01));
-  out = mix(out, tint * (0.24 + far * 4.0), fog * (1.0 - 0.55 * clamp(c.a, 0.0, 1.0)));
+  out = mix(out, tint * (0.34 + far * 4.0), fog * (1.0 - 0.55 * clamp(c.a, 0.0, 1.0)));
   // Shock fronts catch the light as well.
   let edge = length(b.xy);
   let ridge = edge * edge / (0.004 + edge * edge) * (0.22 + min(edge, 1.0));

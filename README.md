@@ -25,6 +25,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:share` | Making and opening share links in Chrome, including broken and hostile ones. Build first |
 | `npm run test:missions` | Plays all five missions in Chrome. Each must fail as it starts, pass with its hint and have a reachable extra goal. Build first. Add mission numbers to play only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
+| `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first |
 | `npm run test:gpu` | Real shots in Chrome on the software graphics device. Build first |
 
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
@@ -44,6 +45,7 @@ Materials become particles that move through a 256 by 256 grid (a method called 
 - `src/sim/shaders.ts` is the simulation itself.
 - `src/sim/sim.ts` runs it and reads the results back.
 - `src/console/` is the control room: countdown, dials, lamps, chart recorder, typed report and shot log. It listens to `src/game.ts` and never changes a shot. [docs/layout.md](docs/layout.md) says where things go on the page.
+- `src/fx/` is how a shot looks and sounds. `air.ts` adds an invented gas that the materials push and heat, for shock waves, smoke and haze. `recorder.ts` keeps copies of the simulation, and replays by running the real steps again. `looks.ts` and `screen.ts` draw the light. `timeline.ts` turns readings into camera shake and sound, which `sound.ts` makes from noise and tones. `show.ts` ties them together. All of it only watches: it cannot change a score.
 - `src/report.ts` explains each shot in plain words.
 
 Every shot uses the same steps whatever the playback speed. Sums over particles use whole numbers, so repeats on one device match exactly. Different graphics cards can still differ slightly.

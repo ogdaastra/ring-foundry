@@ -27,6 +27,8 @@ const EXTRA_RUNS = 2;
 /** How far before and after the burst the replay that starts by itself goes. */
 const LEAD = 40;
 const TAIL = 190;
+/** Largest working size of the picture. Beyond this the eye gains little and the graphics card pays a lot. */
+const BIGGEST = 1280;
 const STILL: Cue = {
   power: 0, heat: 0, exposure: 1.25, shake: { x: 0, y: 0, roll: 0, punch: 0 }, left: 0, right: 0, jolt: 0, roar: 0,
   level: -26, chain: 0, squeeze: 1, strain: 0, ringing: 0, glow: 0, hum: 0, split: 0,
@@ -55,18 +57,18 @@ export class Show {
   private bar: ReplayBar;
   private off: (() => void)[] = [];
   private scale = 1;
-  private slow = { frames: 0, time: 0, last: 0, was: 0, settled: false };
+  private slow = { frames: 0, time: 0, long: 0, was: 0, settled: false };
   private recording: MediaRecorder | null = null;
 
   private constructor(private sim: Simulator, private air: Air, private recorder: Recorder, private screen: Screen, game: Game, private hooks: ShowHooks, private canvas: HTMLCanvasElement) {
     this.timeline = new Timeline(hooks.score);
     sim.follower = air.follow;
     this.bar = new ReplayBar(document.getElementById('replay')!, {
-      play: (on) => { this.wrapUp().then(() => this.play(on)).catch(hooks.broke); },
-      jump: (step) => { this.wrapUp().then(() => this.jump(step)).catch(hooks.broke); },
+      play: (on) => this.play(on),
+      jump: (step) => this.jump(step),
       speed: (rate) => { this.rate = rate; },
-      clip: () => { this.wrapUp().then(() => this.clip()).catch(hooks.broke); },
-      picture: () => { this.wrapUp().then(() => this.picture()).catch(hooks.broke); },
+      clip: () => this.clip(),
+      picture: () => { this.picture().catch(hooks.broke); },
     });
     this.bar.allowClip(typeof MediaRecorder !== 'undefined' && 'captureStream' in canvas);
     this.off = [
@@ -169,22 +171,14 @@ export class Show {
       this.bar.at(this.head, false);
       speaker.hush();
       const last = this.rows[this.rows.length - 1];
-      if (this.wanted) { const go = this.wanted; this.wanted = null; return go(); }
       if (effects().autoReplay && !effects().calmMotion && last && this.hooks.score(last) >= 1) this.playBurst();
     });
   }
-  private wanted: (() => void) | null = null;
 
   private whenHeard(then: () => void) {
     if (!this.listening && this.timeline.steps >= this.rows.length) return then();
     const mine = this.round;
     setTimeout(() => { if (mine === this.round) this.whenHeard(then); }, 30);
-  }
-
-  /** Runs what is left of the aftermath at full speed, so the player does not have to wait for it. */
-  private wrapUp(): Promise<void> {
-    if (this.phase !== 'after') return this.phase === 'ready' ? Promise.resolve() : new Promise(() => {});
-    return new Promise((yes) => { this.wanted = yes; });
   }
 
   playBurst() {
@@ -242,7 +236,7 @@ export class Show {
       const c = this.timeline.cues[this.timeline.steps - 1];
       if (c) speaker.play(c, speed);
       this.owed += elapsed * 60 * speed;
-      const steps = this.wanted ? 64 : Math.min(16, Math.floor(this.owed));
+      const steps = Math.min(16, Math.floor(this.owed));
       if (this.inFlight < 2 && !this.busy && steps > 0) {
         this.owed = 0;
         this.busy = true;
@@ -274,12 +268,14 @@ export class Show {
   private measure(elapsed: number) {
     const s = this.slow;
     const moving = this.phase === 'live' || this.phase === 'after' || this.playing;
-    if (!moving || elapsed > 0.09 || s.settled || effects().detail !== 'auto') { s.frames = s.time = 0; return; }
+    if (!moving || s.settled || effects().detail !== 'auto') { s.frames = s.time = s.long = 0; return; }
+    // One long frame is usually another tab or a pause. Several in a row are a slow graphics card.
+    if (elapsed > 0.09 && ++s.long < 4) return;
     s.frames++;
     s.time += elapsed;
     if (s.frames < 45) return;
     const each = s.time / s.frames;
-    s.frames = s.time = 0;
+    s.frames = s.time = s.long = 0;
     if (each < 0.021) return;
     // If the last cut did not help, the screen itself is slow, so give the detail back and stop trying.
     if (s.was && each > s.was * 0.92) { this.scale = Math.min(1, this.scale / 0.72); s.settled = true; return; }
@@ -317,7 +313,7 @@ export class Show {
       return sim.draw(target, { mode, zoom, back, light: calm < 1 ? 0.55 : 1, haze: Math.min(haze, 0.8) });
     }
     const still = set.calmMotion;
-    this.screen.draw(target, size * (set.detail === 'light' ? 0.6 : set.detail === 'auto' ? this.scale : 1), {
+    this.screen.draw(target, Math.min(size, BIGGEST) * (set.detail === 'light' ? 0.6 : set.detail === 'auto' ? this.scale : 1), {
       look: { mode, zoom, back, haze, light: calm < 1 ? 0.55 : 1 },
       view: shock ? 'shock' : mode === 'material' ? 'full' : 'data',
       between, phase: (step - 1 + between) / 60,
