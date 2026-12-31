@@ -8,8 +8,8 @@ import { serve } from './serve.mjs';
 const { browser, url, check, watch, quicker, parts } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 // Software graphics is slow, so the window is small and nothing glides.
-const small = async () => {
-  const context = await browser.newContext({ viewport: { width: 720, height: 480 }, reducedMotion: 'reduce' });
+const small = async (width = 720, height = 480) => {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   context.setDefaultTimeout(60_000);
   return context.newPage();
 };
@@ -113,7 +113,7 @@ async function museum() {
 }
 
 async function visits() {
-  const page = await small();
+  const page = await small(480, 360);
   const problems = watch(page);
   await page.goto(`${url}#blind`);
   await door(page, 'museum').click();

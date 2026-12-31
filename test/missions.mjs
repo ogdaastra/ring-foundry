@@ -1,5 +1,6 @@
 // Plays the missions on the real page with the mouse. Name some parts to run only those:
-//   drawing  every solution of the first chapter comes out exactly as test/solutions.mjs has it, so
+//   first    the first visit, and the first mission, which is passed without firing
+//   drawing  every other solution of the first chapter comes out exactly as test/solutions.mjs has it, so
 //            test/campaign.mjs can fire them all without a browser
 //   playing  one mission from failing, through its hint, to its extra goal
 //   letters  finishing the chapter, the letters, the case file and the citations
@@ -110,8 +111,7 @@ const MOUSE = {
   }],
 };
 
-async function drawing() {
-  const { game } = await loadGame();
+async function first() {
   const t = await open();
   const { page, look, button, extra, values, passed, fileLetter, settled, ring, go, swatches, fits, board } = t;
   await page.waitForFunction(() => !document.getElementById('fire').disabled);
@@ -147,6 +147,13 @@ async function drawing() {
   await settled();
   check('next opens the second', await page.locator('.mission h2').innerText() === '2. Together');
 
+  t.done();
+}
+
+async function drawing() {
+  const { game } = await loadGame();
+  const t = await open({ chain: 1100 });
+  const { page, look, button, passed, settled, go, fits, board } = t;
   let n = 1;
   for (const [id, [solve, better]] of Object.entries(MOUSE)) {
     n++;
@@ -308,4 +315,4 @@ async function sandbox() {
   t.done();
 }
 
-await parts({ drawing, playing, letters, orders, sandbox });
+await parts({ first, drawing, playing, letters, orders, sandbox });

@@ -13,7 +13,7 @@ async function engine(id, quality) {
   const r = await page.evaluate(async ([id, quality]) => {
     const { Simulator, PRESETS, ringDesign, fx } = window.ringFoundry;
     const design = id === 'bells'
-      ? ringDesign('Bells', 16, [['core', 9], ['lantern', 5], ['mirror', 4], ['bell', 6], ['shell', 4], ['charge', 26]])
+      ? ringDesign('Bells', 16, [['core', 9], ['lantern', 5], ['mirror', 4], ['bell', 6], ['shell', 4], ['charge', 18]])
       : PRESETS.find((p) => p.id === id).design;
     const sim = await Simulator.create();
     const plain = await sim.runToEnd(design, quality);
