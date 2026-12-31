@@ -255,8 +255,10 @@ function frame(now: number) {
   const level = readings.length ? readings[readings.length - 1].level : -26;
   const haze = $<HTMLInputElement>('haze').checked ? 0.3 + 0.5 * Math.max(0, Math.min(1, (level + 26) / 26)) : 0;
   // While drawing, the drawing board lies on top and only the haze shows through from here.
-  sim.draw(context.getCurrentTexture().createView(), $<HTMLSelectElement>('view').value as ViewMode, BOARD / VIEW_CELLS,
-    haze, $<HTMLInputElement>('soft').checked ? 0.55 : 1, mode !== 'design');
+  sim.draw(context.getCurrentTexture().createView(), {
+    mode: $<HTMLSelectElement>('view').value as ViewMode, zoom: BOARD / VIEW_CELLS,
+    haze, light: $<HTMLInputElement>('soft').checked ? 0.55 : 1, particles: mode !== 'design',
+  });
 }
 
 async function speedCheck() {

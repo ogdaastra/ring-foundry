@@ -355,7 +355,7 @@ fn main() {
 `;
 
 export const drawParticlesWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -389,7 +389,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   // Stretched material is drawn bigger and fainter, so a burst reads as glowing gas.
   let swell = 1.0 + gas * clamp(sqrt(p.volume) - 1.0, 0.0, 2.2);
   let size = (select(0.64, 0.86, P.perCell == 2.0) + 0.35 * gas) * swell / sqrt(P.perCell);
-  let at = (p.pv.xy + corner * size) / f32(N) * 2.0 - 1.0;
+  let at = (p.pv.xy - view.back * p.pv.zw + corner * size) / f32(N) * 2.0 - 1.0;
   out.at = vec4f(at.x * view.zoom, -at.y * view.zoom, 0.0, 1.0);
   if ((p.tag & DEAD) != 0u) { out.at = vec4f(2.0, 2.0, 0.0, 1.0); }
   out.uv = corner;
@@ -422,7 +422,7 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const drawHazeWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
 @group(0) @binding(11) var<uniform> view: View;
 

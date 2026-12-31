@@ -36,25 +36,43 @@ export interface ShotResult {
 
 export type ViewMode = 'material' | 'heat' | 'squeeze';
 
+export interface Look {
+  mode: ViewMode;
+  zoom: number;
+  haze: number;
+  light?: number;
+  /** Set to false to draw the chain haze alone. */
+  particles?: boolean;
+  /** Draws each particle where it was this long ago, for frames between two steps. */
+  back?: number;
+}
+
 type Usage = 'storage' | 'read-only-storage' | 'uniform';
 interface Pass { pipeline: GPUComputePipeline; group: GPUBindGroup }
+interface Painter { pipeline: GPURenderPipeline; group: GPUBindGroup }
 
 const LOG_ROW = 48;
+/** Buffers by their binding number in the shaders. */
+const NAMES = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view'];
 
 export class Simulator {
   readonly device: GPUDevice;
   readonly adapterName: string;
   private buf: Record<string, GPUBuffer> = {};
   private passes!: Record<'scatter' | 'grid' | 'gather' | 'prepare' | 'red' | 'black' | 'tally' | 'control', Pass>;
-  private drawParticles!: { pipeline: GPURenderPipeline; group: GPUBindGroup };
-  private drawHaze!: { pipeline: GPURenderPipeline; group: GPUBindGroup };
+  private painters = new Map<GPUTextureFormat, Record<'particles' | 'haze', Painter>>();
+  /**
+   * Extra work inside each step, after the physics and before the clock moves on.
+   * It may read the simulation's buffers and must never change them.
+   */
+  follower: ((pass: GPUComputePassEncoder) => void) | null = null;
   private set: ParticleSet = { data: new Float32Array(0), count: 0, coreCount: 0, fuelCount: 0 };
   private quality: Quality = 'high';
   private holding = true;
   /** Bumped on every load, so late readbacks from an earlier design are dropped. */
   private generation = 0;
 
-  private constructor(device: GPUDevice, adapterName: string, private format: GPUTextureFormat) {
+  private constructor(device: GPUDevice, adapterName: string, readonly format: GPUTextureFormat) {
     this.device = device;
     this.adapterName = adapterName;
   }
@@ -84,30 +102,22 @@ export class Simulator {
     make('globals', 32, STORAGE | COPY_DST | COPY_SRC);
     make('flow', W.N * W.N * 8, STORAGE | COPY_DST);
     make('coarse', W.M * W.M * 12, STORAGE | COPY_DST);
-    make('phi', W.M * W.M * 4, STORAGE | COPY_DST);
+    make('phi', W.M * W.M * 4, STORAGE | COPY_DST | COPY_SRC);
     make('tally', 64, STORAGE | COPY_DST);
     make('field', W.M * W.M * 16, STORAGE | COPY_DST);
     make('log', W.MAX_STEPS * LOG_ROW, STORAGE | COPY_DST | COPY_SRC);
-    make('view', 16, UNIFORM | COPY_DST);
+    make('view', 32, UNIFORM | COPY_DST);
     d.queue.writeBuffer(this.buf.mats, 0, packMaterials());
 
-    const names = ['params', 'mats', 'particles', 'nodes', 'globals', 'flow', 'coarse', 'phi', 'tally', 'field', 'log', 'view'];
-    const layout = (visibility: number, uses: Record<number, Usage>) => d.createBindGroupLayout({
-      entries: Object.entries(uses).map(([b, type]) => ({ binding: +b, visibility, buffer: { type } })),
-    });
-    const group = (l: GPUBindGroupLayout, uses: Record<number, Usage>) => d.createBindGroup({
-      layout: l,
-      entries: Object.keys(uses).map((b) => ({ binding: +b, resource: { buffer: this.buf[names[+b]] } })),
-    });
     const compute = async (label: string, code: string, uses: Record<number, Usage>): Promise<Pass> => {
       const all: Record<number, Usage> = { 0: 'uniform', 1: 'uniform', ...uses };
-      const l = layout(GPUShaderStage.COMPUTE, all);
+      const l = this.layout(GPUShaderStage.COMPUTE, all);
       const pipeline = await d.createComputePipelineAsync({
         label,
         layout: d.createPipelineLayout({ bindGroupLayouts: [l] }),
         compute: { module: d.createShaderModule({ label, code }), entryPoint: 'main' },
       });
-      return { pipeline, group: group(l, all) };
+      return { pipeline, group: this.group(l, all) };
     };
     const rw = 'storage' as const;
     const ro = 'read-only-storage' as const;
@@ -123,30 +133,60 @@ export class Simulator {
     ]);
     this.passes = { scatter, grid, gather, prepare, red, black, tally, control };
 
-    const draw = async (label: string, code: string, uses: Record<number, Usage>, topology: GPUPrimitiveTopology) => {
+    await this.canPaint(this.format);
+  }
+
+  private layout(visibility: number, uses: Record<number, Usage>) {
+    return this.device.createBindGroupLayout({
+      entries: Object.entries(uses).map(([b, type]) => ({ binding: +b, visibility, buffer: { type } })),
+    });
+  }
+
+  private group(layout: GPUBindGroupLayout, uses: Record<number, Usage>) {
+    return this.device.createBindGroup({
+      layout, entries: Object.keys(uses).map((b) => ({ binding: +b, resource: { buffer: this.buf[NAMES[+b]] } })),
+    });
+  }
+
+  /** Gets ready to paint into textures of this format. */
+  async canPaint(format: GPUTextureFormat) {
+    if (this.painters.has(format)) return;
+    const d = this.device;
+    const make = async (label: string, code: string, uses: Record<number, Usage>, topology: GPUPrimitiveTopology): Promise<Painter> => {
       const all: Record<number, Usage> = { 0: 'uniform', 1: 'uniform', 11: 'uniform', ...uses };
-      const l = layout(GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, all);
+      const l = this.layout(GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, all);
       const module = d.createShaderModule({ label, code });
+      const over: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
       const pipeline = await d.createRenderPipelineAsync({
         label,
         layout: d.createPipelineLayout({ bindGroupLayouts: [l] }),
         vertex: { module, entryPoint: 'vs' },
-        fragment: {
-          module, entryPoint: 'fs',
-          targets: [{
-            format: this.format,
-            blend: {
-              color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-              alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
-            },
-          }],
-        },
+        fragment: { module, entryPoint: 'fs', targets: [{ format, blend: { color: over, alpha: over } }] },
         primitive: { topology },
       });
-      return { pipeline, group: group(l, all) };
+      return { pipeline, group: this.group(l, all) };
     };
-    this.drawParticles = await draw('particles', W.drawParticlesWGSL, { 2: ro }, 'triangle-strip');
-    this.drawHaze = await draw('haze', W.drawHazeWGSL, { 7: ro }, 'triangle-list');
+    const [particles, haze] = await Promise.all([
+      make('particles', W.drawParticlesWGSL, { 2: 'read-only-storage' }, 'triangle-strip'),
+      make('haze', W.drawHazeWGSL, { 7: 'read-only-storage' }, 'triangle-list'),
+    ]);
+    this.painters.set(format, { particles, haze });
+  }
+
+  /** The simulation's own buffers, for things that watch a shot. Read only. */
+  get buffers(): Readonly<Record<string, GPUBuffer>> { return this.buf; }
+
+  /**
+   * Everything that carries over from one step to the next. Replay copies these
+   * and runs the real steps again, so anything missing here makes replays drift.
+   */
+  stateBuffers(): { buffer: GPUBuffer; size: number }[] {
+    const { particles, phi, globals } = this.buf;
+    return [
+      { buffer: particles, size: this.set.count * FLOATS_PER_PARTICLE * 4 },
+      { buffer: phi, size: phi.size },
+      { buffer: globals, size: globals.size },
+    ];
   }
 
   get particleCount() { return this.set.count; }
@@ -193,7 +233,7 @@ export class Simulator {
   fire() { this.reset(false); }
 
   /** Queues some steps. Steps after the shot ends do nothing. */
-  encodeSteps(count: number) {
+  encodeSteps(count: number, follow = true) {
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     const run = (p: Pass, x: number, y = 1) => {
@@ -216,13 +256,14 @@ export class Simulator {
         run(P.black, W.M / 16, W.M / 8);
       }
       run(P.tally, W.M / 8, W.M / 8);
+      if (follow && !this.holding) this.follower?.(pass);
       run(P.control, 1);
     }
     pass.end();
     this.device.queue.submit([encoder.finish()]);
   }
 
-  private async readBuffer(source: GPUBuffer, size: number, offset = 0): Promise<ArrayBuffer> {
+  async readBuffer(source: GPUBuffer, size: number, offset = 0): Promise<ArrayBuffer> {
     const staging = this.device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
     const encoder = this.device.createCommandEncoder();
     encoder.copyBufferToBuffer(source, offset, staging, 0, size);
@@ -273,7 +314,7 @@ export class Simulator {
     const start = performance.now();
     const readings: Reading[] = [];
     for (;;) {
-      this.encodeSteps(batch);
+      this.encodeSteps(batch, false);
       const p = await this.progress(readings.length);
       if (!p) throw new Error('The design changed during a timed run.');
       readings.push(...p.rows);
@@ -290,10 +331,24 @@ export class Simulator {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
-  /** Set `particles` to false to draw the chain haze alone, as a backdrop for the drawing board. */
-  draw(target: GPUTextureView, mode: ViewMode, zoom: number, haze: number, light = 1, particles = true) {
+  /** Adds the shot to an open render pass. Call canPaint for the format first. */
+  paint(pass: GPURenderPassEncoder, format: GPUTextureFormat, { mode, zoom, haze, light = 1, particles = true, back = 0 }: Look) {
     const modes: Record<ViewMode, number> = { material: 0, heat: 1, squeeze: 2 };
-    this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze]));
+    const painter = this.painters.get(format)!;
+    this.device.queue.writeBuffer(this.buf.view, 0, new Float32Array([modes[mode], light, zoom, haze, back, 0, 0, 0]));
+    if (haze > 0 && this.set.coreCount) {
+      pass.setPipeline(painter.haze.pipeline);
+      pass.setBindGroup(0, painter.haze.group);
+      pass.draw(3);
+    }
+    if (particles && this.set.count) {
+      pass.setPipeline(painter.particles.pipeline);
+      pass.setBindGroup(0, painter.particles.group);
+      pass.draw(4, this.set.count);
+    }
+  }
+
+  draw(target: GPUTextureView, look: Look) {
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [{
@@ -301,28 +356,24 @@ export class Simulator {
         clearValue: { r: 0.035, g: 0.04, b: 0.045, a: 1 }, loadOp: 'clear', storeOp: 'store',
       }],
     });
-    if (haze > 0 && this.set.coreCount) {
-      pass.setPipeline(this.drawHaze.pipeline);
-      pass.setBindGroup(0, this.drawHaze.group);
-      pass.draw(3);
-    }
-    if (particles && this.set.count) {
-      pass.setPipeline(this.drawParticles.pipeline);
-      pass.setBindGroup(0, this.drawParticles.group);
-      pass.draw(4, this.set.count);
-    }
+    this.paint(pass, this.format, look);
     pass.end();
     this.device.queue.submit([encoder.finish()]);
   }
 
   /** Draws off screen and returns the pixels, row by row, as red, green, blue, alpha. */
-  async snapshot(size: number, mode: ViewMode, zoom: number, haze: number, light = 1): Promise<Uint8Array> {
+  snapshot(size: number, mode: ViewMode, zoom: number, haze: number, light = 1): Promise<Uint8Array> {
+    return this.capture(size, (view) => this.draw(view, { mode, zoom, haze, light }));
+  }
+
+  /** The same, for anything that can draw into a texture of this simulator's format. */
+  async capture(size: number, draw: (view: GPUTextureView) => void): Promise<Uint8Array> {
     const stride = Math.ceil((size * 4) / 256) * 256;
     const texture = this.device.createTexture({
       size: [size, size], format: this.format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
     const buffer = this.device.createBuffer({ size: stride * size, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
-    this.draw(texture.createView(), mode, zoom, haze, light);
+    draw(texture.createView());
     const encoder = this.device.createCommandEncoder();
     encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow: stride }, [size, size]);
     this.device.queue.submit([encoder.finish()]);
