@@ -1,8 +1,11 @@
-import '@fontsource/saira-semi-condensed/latin-500.css';
-import '@fontsource/saira-semi-condensed/latin-700.css';
+import '@fontsource/national-park/latin-500.css';
+import '@fontsource/national-park/latin-700.css';
 import '@fontsource/courier-prime/latin-400.css';
 import '@fontsource/courier-prime/latin-700.css';
 import './style.css';
+import { startConsole } from './console/console';
+import { Countdown } from './console/countdown';
+import { bind, prefs } from './console/prefs';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
@@ -17,7 +20,6 @@ import { MAT, MATERIALS } from './sim/materials';
 import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
 import { receiveLinks, setUpSharing } from './share/share';
 import { Store } from './store';
-import { Graph } from './ui/graph';
 import { Library } from './ui/library';
 import { Toolbox } from './ui/toolbox';
 
@@ -27,13 +29,8 @@ const fireButton = $<HTMLButtonElement>('fire');
 const pauseButton = $<HTMLButtonElement>('pause');
 const checkButton = $<HTMLButtonElement>('check');
 const nameBox = $<HTMLInputElement>('name');
-const graphs = {
-  chain: new Graph($('g-chain'), { colour: '#4fd1c5', min: 0, max: 1.5, line: 1 }),
-  squeeze: new Graph($('g-squeeze'), { colour: '#c58be8', min: 0, max: 3 }),
-  score: new Graph($('g-score'), { colour: '#ffb547', min: 0, max: 20 }),
-};
 
-type Mode = 'design' | 'shot' | 'done' | 'checking';
+type Mode = 'design' | 'counting' | 'shot' | 'done' | 'checking';
 let mode: Mode = 'design';
 let session: Session;
 let sim: Simulator | null = null;
@@ -94,14 +91,27 @@ function setMode(next: Mode) {
   editor.setEnabled(drawing);
   document.querySelector<HTMLElement>('.tools')!.inert = !drawing;
   document.querySelector<HTMLElement>('.bench')!.inert = !drawing;
-  fireButton.textContent = mode === 'shot' ? 'Stop' : mode === 'done' ? 'Back to board' : 'Fire';
-  pauseButton.disabled = mode !== 'shot';
-  pauseButton.textContent = paused ? 'Resume' : 'Pause';
+  fireButton.textContent = { design: 'Fire', checking: 'Fire', counting: 'Hold', shot: 'Stop', done: 'Back to board' }[mode];
+  pauseButton.disabled = mode !== 'shot' && mode !== 'counting';
+  pauseButton.textContent = mode === 'counting' ? 'Fire now' : paused ? 'Resume' : 'Pause';
+  $('countdown').hidden = mode !== 'counting';
+  showLights();
   $<HTMLSelectElement>('quality').disabled = !drawing;
   for (const id of ['new', 'designs', 'name']) $<HTMLButtonElement>(id).disabled = mode === 'checking';
   showDrawing();
   dirty = true;
 }
+
+function showLights() {
+  const dim = prefs.lights === 'off' || (prefs.lights === 'auto' && (mode === 'counting' || mode === 'shot'));
+  document.body.dataset.lights = dim ? 'off' : 'on';
+}
+
+const countdown = new Countdown((count) => {
+  $('count-left').textContent = String(count.left);
+  if ($('count-call').textContent !== count.call) $('count-call').textContent = count.call;
+  tell('count', count);
+});
 
 /** Everything around the board that depends on what is drawn. */
 function showDrawing() {
@@ -151,22 +161,23 @@ function putOnBoard() {
   waiting = 0;
   round++;
   const mine = round;
+  const stopped = mode === 'counting' || mode === 'shot' || mode === 'done';
+  countdown.hold();
   readings = [];
   paused = false;
   $('report').replaceChildren();
   if (mode !== 'design') setMode('design');
   else showDrawing();
+  if (stopped) tell('cleared', undefined);
   if (!sim) return;
   sim.load(design(), quality());
   dirty = true;
-  $('squeeze').textContent = '1.00';
-  $('score').textContent = '0.0';
   $('rest-note').textContent = 'Settling…';
   settled = sim.chainAtRest();
   settled.then((value) => {
     if (mine !== round || Number.isNaN(value)) return;
     rest = value;
-    $('chain').textContent = $('rest-chain').textContent = value.toFixed(2);
+    $('rest-chain').textContent = value.toFixed(2);
     $('rest-note').textContent = isEmpty() ? '' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
     tell('rest', { design: design(), chain: value });
@@ -180,12 +191,17 @@ async function fire() {
   fireButton.disabled = true;
   await settled;
   if (mine !== round || mode !== 'design' || !sim) return;
-  for (const g of Object.values(graphs)) g.start();
+  if (prefs.count !== 'off') {
+    setMode('counting');
+    const go = await countdown.start(prefs.count);
+    // Holding the count, or opening another design, has already cleared the board.
+    if (!go || mine !== round || !sim) return;
+  }
   sim.fire();
   readings = [];
-  $('rest').textContent = `It was ${rest.toFixed(2)} at rest.`;
   owed = 0;
   setMode('shot');
+  tell('fired', { design: design(), rest });
 }
 
 const paragraph = (text: string) => Object.assign(document.createElement('p'), { textContent: text });
@@ -212,16 +228,7 @@ async function collect() {
     const p = await sim.progress(readings.length);
     if (!p || mine !== round || mode !== 'shot') return;
     readings.push(...p.rows);
-    const score = (r: Reading) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]);
-    graphs.chain.add(p.rows.map((r) => [r.time, r.chain]));
-    graphs.squeeze.add(p.rows.map((r) => [r.time, r.squeeze]));
-    graphs.score.add(p.rows.map((r) => [r.time, score(r)]));
-    const last = readings[readings.length - 1];
-    if (last) {
-      $('chain').textContent = last.chain.toFixed(2);
-      $('squeeze').textContent = last.squeeze.toFixed(2);
-      $('score').textContent = score(last).toFixed(1);
-    }
+    if (p.rows.length) tell('readings', p.rows);
     if (p.done) finish();
   } finally {
     reading = false;
@@ -360,6 +367,7 @@ async function start() {
   // Nothing can be drawn until there is somewhere to save it.
   document.querySelector('main')!.inert = false;
   nameBox.onkeydown = (e) => { if (e.key === 'Enter') nameBox.blur(); };
+  startConsole(game, { score: (r) => scoreOf(r.coreBurned, r.fuelBurned, PARTICLES_PER_CELL[quality()]) });
   await startMissions(game);
   await startSim();
   requestAnimationFrame(frame);
@@ -369,12 +377,19 @@ fireButton.onclick = () => {
   if (mode === 'design') fire().catch(broke);
   else putOnBoard();
 };
-pauseButton.onclick = () => { paused = !paused; setMode(mode); };
+pauseButton.onclick = () => { if (mode === 'counting') return countdown.now(); paused = !paused; setMode(mode); };
 checkButton.onclick = () => { speedCheck(); };
 $('undo').onclick = () => editor.undo();
 $('redo').onclick = () => editor.redo();
 $('clear').onclick = () => { const { cells, sparks } = emptyDesign(); editor.apply({ cells, sparks }); };
 $('spread').onclick = () => editor.apply(spreadSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
+for (const id of ['settings']) {
+  const box = $<HTMLDialogElement>(id);
+  $(`${id}-open`).onclick = () => box.showModal();
+  box.onclick = (e) => { if (e.target === box || (e.target as Element).closest('.close')) box.close(); };
+}
+bind('count', $<HTMLSelectElement>('count'));
+bind('lights', $<HTMLSelectElement>('lights'), showLights);
 $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze', 'soft']) $(id).onchange = () => { dirty = true; };
 $<HTMLInputElement>('soft').checked = matchMedia('(prefers-reduced-motion: reduce)').matches;
