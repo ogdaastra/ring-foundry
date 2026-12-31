@@ -1,3 +1,6 @@
+import { MAT_SLOTS } from './materials';
+import { LAYERS } from './pieces';
+
 /**
  * The simulation, in WGSL. One step is:
  *   scatter  particles push their weight and motion onto the grid
@@ -5,6 +8,8 @@
  *   gather   particles read velocities back, move, heat up and burn
  *   prepare, sweepRed, sweepBlack, tally   the chain reaction spreads on a coarser grid
  *   ripple, settle   the hum moves on (only in designs with a material from the hum set)
+ *   scatter, grid and gather keep one velocity for each layer of pieces with the deep rules, so pieces can slide and part
+ *   weave, brew, thread   the deep rules, in deep-shaders.ts (only in designs that use them)
  *   control  picks the next time step and logs one row of readings
  *
  * All sums over particles use whole numbers. Whole-number addition gives the
@@ -12,15 +17,16 @@
  */
 export const N = 256;
 export const M = 128;
+/** Longest shot that ends by itself, and how many rows of readings wait to be fetched at once. */
 export const MAX_STEPS = 6000;
 export const SWEEPS = 6;
 /** Totals gathered each step, and vec4f per logged step. */
-export const TALLIES = 24;
-export const LOG_VECS = 5;
+export const TALLIES = 56;
+export const LOG_VECS = 13;
 /** Angle the bells' beat turns through per unit of time. */
 export const BEAT = 2;
 
-const common = /* wgsl */ `
+export const common = /* wgsl */ `
 const N: i32 = ${N};
 const M: i32 = ${M};
 const MAX_STEPS: u32 = ${MAX_STEPS}u;
@@ -32,6 +38,10 @@ const HUM_HEAT: f32 = 0.05;
 const SING: f32 = 7.0;
 const PULL: f32 = 0.001;
 const LANTERN_HOT: f32 = 0.5;
+const SMOULDER: f32 = 0.2;
+const SMOULDER_HOT: f32 = 0.55;
+const SMOULDER_TIME: f32 = 150.0;
+const LAYERS: i32 = ${LAYERS};
 const BEAT: f32 = ${BEAT}.0;
 
 struct Params {
@@ -46,7 +56,7 @@ struct Params {
   burstTime: f32,
   hold: f32,
   cooling: f32,
-  pad1: f32,
+  deep: f32,
 }
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
@@ -60,16 +70,18 @@ struct Globals {
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, ${MAT_SLOTS}>;
 `;
 
-const helpers = /* wgsl */ `
+export const helpers = /* wgsl */ `
 fn weights(fx: vec2f) -> array<vec2f, 3> {
   let a = 1.5 - fx;
   let b = fx - 1.0;
   let c = fx - 0.5;
   return array<vec2f, 3>(0.5 * a * a, 0.75 - b * b, 0.5 * c * c);
 }
+// Which layer of the grid a piece moves on.
+fn layerOf(tag: u32) -> i32 { return i32((tag >> 9u) & 3u); }
 // Material constants, by the names used in materials.ts.
 fn density(id: u32) -> f32 { return mats[id].a.x; }
 fn squeeze(id: u32, volume: f32) -> f32 {
@@ -89,7 +101,10 @@ fn drag(id: u32, turned: f32, volume: f32, dt: f32) -> f32 {
 }
 `;
 
-const scatter = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
+/** `deep` holds the declarations and the extra push of the deep rules, when a design uses them. */
+export const scatter = (hum: boolean, deep?: { types: string; push: string }) => common + helpers + (hum ? thick : '') + (deep ? `${deep.types}
+@group(0) @binding(16) var<storage, read> strain: array<vec4f>;
+` : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(3) var<storage, read_write> nodes: array<atomic<i32>>;
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -104,7 +119,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let mass = rho0 / P.perCell;
   let rho = rho0 / p.volume;
   let solid = select(1.0, 1.0 - p.burned, id == 4u);
-  var pressure = squeeze(id, p.volume) * solid + mats[id].a.w * rho * p.heat;
+  var pressure = squeeze(id, p.volume${deep ? ' / size(id, p.burned)' : ''}) * solid + mats[id].a.w * rho * p.heat;
   // Extra resistance while being squeezed fast keeps shock fronts smooth.
   let spread = p.C.x + p.C.w;
   if (spread < 0.0) {
@@ -113,25 +128,29 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     pressure += rho * (1.5 * spread * spread - 0.5 * sound * spread);
   }
   let push = 4.0 * G.dt * (p.volume / P.perCell) * pressure;
-  let affine = mat2x2f(
+${deep ? deep.push : ''}  let affine = mat2x2f(
     vec2f(mass * p.C.x + push, mass * p.C.y),
     vec2f(mass * p.C.z, mass * p.C.w + push),
   )${hum ? ` - mass * drag(id, p.burned, p.volume, G.dt)
-    * mat2x2f(p.C.x, 0.5 * (p.C.y + p.C.z), 0.5 * (p.C.y + p.C.z), p.C.w)` : ''};
+    * mat2x2f(p.C.x, 0.5 * (p.C.y + p.C.z), 0.5 * (p.C.y + p.C.z), p.C.w)` : ''}${deep ? ' + whole' : ''};
   let base = vec2i(p.pv.xy - 0.5);
   let fx = p.pv.xy - vec2f(base);
   let w = weights(fx);
   let momentum = mass * p.pv.zw;
-  for (var i = 0; i < 3; i++) {
+${deep ? '  let steep = array<vec2f, 3>(fx - 1.5, 2.0 - 2.0 * fx, fx - 0.5);\n' : ''}  for (var i = 0; i < 3; i++) {
     for (var j = 0; j < 3; j++) {
       let weight = w[i].x * w[j].y;
       let offset = vec2f(f32(i), f32(j)) - fx;
       let q = weight * (momentum + affine * offset);
-      let n = ((base.y + j) * N + base.x + i) * 3;
+      let n = ((base.y + j) * N + base.x + i) * ${deep ? '5 * LAYERS + 5 * layerOf(p.tag)' : '3'};
       atomicAdd(&nodes[n], i32(round(q.x * FIX)));
       atomicAdd(&nodes[n + 1], i32(round(q.y * FIX)));
       atomicAdd(&nodes[n + 2], i32(round(weight * mass * FIX)));
-    }
+${deep ? `      // Which way this piece gets thicker, so the grid knows which way its surface faces.
+      let slope = vec2f(steep[i].x * w[j].y, w[i].x * steep[j].y) * mass * FIX;
+      atomicAdd(&nodes[n + 3], i32(round(slope.x)));
+      atomicAdd(&nodes[n + 4], i32(round(slope.y)));
+` : ''}    }
   }
 }
 `;
@@ -162,7 +181,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
-const gather = (hum: boolean) => common + helpers + (hum ? thick : '') + /* wgsl */ `
+const gather = (hum: boolean, deep = false) => common + helpers + (hum ? thick : '') + /* wgsl */ `
 @group(0) @binding(2) var<storage, read_write> particles: array<Particle>;
 @group(0) @binding(5) var<storage, read> flow: array<vec2f>;
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -203,10 +222,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let fx = p.pv.xy - vec2f(base);
     let w = weights(fx);
     var v = vec2f(0.0);
-    var C = vec4f(0.0);
+    var C = vec4f(0.0);${deep ? '\n    var packed = 0.0;' : ''}
     for (var i = 0; i < 3; i++) {
       for (var j = 0; j < 3; j++) {
-        let g = w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i];
+        ${deep ? 'packed += w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i + (1 + LAYERS + layerOf(p.tag)) * N * N].x;' : ''}
+        let g = w[i].x * w[j].y * flow[(base.y + j) * N + base.x + i${deep ? ' + (1 + layerOf(p.tag)) * N * N' : ''}];
         let offset = vec2f(f32(i), f32(j)) - fx;
         v += g;
         C += 4.0 * vec4f(g * offset.x, g * offset.y);
@@ -231,7 +251,7 @@ ${hum ? `
       let around = listen(p.pv.xy);
       let loud = around.x;
       // Heat creeps toward whatever is next to it, faster in some materials than in others.
-      p.heat += (around.y - p.heat) * (1.0 - exp(-dt * mats[id].g.w));
+      p.heat += (around.y - p.heat) * (1.0 - exp(-dt * mats[id].g.w${deep ? ' * select(1.0, 0.05, id < 3u)' : ''}));
       let kind = u32(mats[id].c.w);
       // Whatever is soaked up from the hum, or lost to thickness, becomes heat.
       p.heat += dt * HUM_HEAT * mats[id].f.y * loud;
@@ -272,8 +292,21 @@ ${hum ? `
       }
       p.heat = clamp(p.heat + (p.burned - was) * mats[id].b.x, 0.0, 3000.0);
       // Spent charge cools quickly, so its push only adds up if it arrives together.
-      if (id == 4u) { p.heat *= exp(-dt * P.cooling * p.burned); }
-      let next = p.pv.xy + dt * v;
+${deep ? `      // With the deep rules, spent charge only cools once it has room to spread. While it is shut in it goes on making hot gas.
+      if (id == 4u) {
+        // Gas shut in a chamber fills it evenly, so its size follows from how tightly it is packed.
+        let seen = rho0 / max(packed, 0.001);
+        let sure = (1.0 - smoothstep(3.0, 6.0, seen)) * p.burned * (1.0 - exp(-dt * 2.0));
+        let real = mix(p.volume, seen, sure);
+        p.heat *= pow(real / p.volume, -mats[id].a.w);
+        p.volume = real;
+        let room = smoothstep(2.0, 6.0, p.volume);
+        let since = G.time - f32(p.tag >> 16u) / 32.0;
+        p.heat += dt * SMOULDER * p.burned * (1.0 - room) * exp(-max(since, 0.0) / SMOULDER_TIME) * max(1.0 - p.heat / SMOULDER_HOT, 0.0);
+        p.heat *= exp(-dt * P.cooling * p.burned * room);
+      }
+` : `      if (id == 4u) { p.heat *= exp(-dt * P.cooling * p.burned); }
+`}      let next = p.pv.xy + dt * v;
       p.pv = vec4f(next, v);
       p.C = C;
       if (any(next < vec2f(3.0)) || any(next > vec2f(f32(N) - 4.0)) ) { p.tag |= DEAD; }
@@ -283,7 +316,7 @@ ${hum ? `
 
   if (id == 1u) { atomicAdd(&tally[1], u32(round(p.burned * 4096.0))); }
   if (id == 5u) { atomicAdd(&tally[2], u32(round(p.burned * 4096.0))); }
-  ${hum ? 'if (id >= 8u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
+  ${hum ? 'if (id >= 8u && id < 16u) { atomicAdd(&tally[id + 2u], u32(round(p.burned * 4096.0))); }' : ''}
   if ((p.tag & DEAD) != 0u) { return; }
 
   let sound = sqrt(mats[id].a.y * pow(min(p.volume, 1.0), -mats[id].a.z) / density(id)
@@ -335,6 +368,7 @@ ${hum ? `
 
 export const gatherWGSL = gather(false);
 export const gatherHumWGSL = gather(true);
+export const gatherDeepWGSL = gather(true, true);
 
 /**
  * The hum is a plain wave on the coarse grid: each cell is tugged toward the
@@ -387,8 +421,20 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 }
 `;
 
+/**
+ * With the deep rules each piece of core has a chain of its own. For every coarse cell:
+ *   phi    how many chain particles are there
+ *   own    (made last round, the piece's chain, the piece's level, 0)
+ * A piece's chain is the most that any of its cells makes, passed from core cell to core cell.
+ */
+export const ownTypes = /* wgsl */ `
+@group(0) @binding(20) var<storage, read_write> own: array<vec4f>;
+const FADE: f32 = 0.998;
+const NONE: f32 = -40.0;
+`;
+
 /** field = (spread rate, loss, make, source) for each coarse cell. */
-export const prepareWGSL = common + /* wgsl */ `
+const prepare = (deep: boolean) => common + (deep ? ownTypes : '') + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
 @group(0) @binding(6) var<storage, read_write> coarse: array<atomic<i32>>;
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
@@ -404,11 +450,14 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let bounce = f32(atomicExchange(&coarse[i * 3u + 2u], 0)) / COARSE_FIX;
   // Empty space leaks. Solid material in the way reduces that leak.
   let leak = 0.05 * exp(-6.0 * (bounce + lose));
-  let source = select(make, make * phi[i] / G.made, G.made > 0.0);
+  ${deep ? 'let source = make * clamp(own[i].x / max(own[i].y, 0.0001), 0.0, 1.0);' : 'let source = select(make, make * phi[i] / G.made, G.made > 0.0);'}
   field[i] = vec4f(1.0 / (3.0 * (bounce + lose + 0.04)), lose + leak + 0.0005, make, source);
   atomicAdd(&tally[8], u32(round(source * 268435456.0)));
 }
 `;
+
+export const prepareWGSL = prepare(false);
+export const prepareDeepWGSL = prepare(true);
 
 const sweep = (colour: 0 | 1) => common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -435,6 +484,70 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 `;
 export const sweepRedWGSL = sweep(0);
 export const sweepBlackWGSL = sweep(1);
+
+/** The same settling, one piece at a time. Core that touches shares its chain and its level. */
+const ownSweep = (colour: 0 | 1) => common + ownTypes + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(9) var<storage, read> field: array<vec4f>;
+
+fn link(a: f32, b: f32) -> f32 { return 2.0 * a * b / (a + b); }
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let y = i32(gid.y);
+  let x = i32(gid.x) * 2 + ((y + ${colour}) & 1);
+  let i = y * M + x;
+  let f = field[i];
+  let me = own[i];
+  let core = f.z > 0.002;
+  var steps = array<vec2i, 4>(vec2i(1, 0), vec2i(-1, 0), vec2i(0, 1), vec2i(0, -1));
+  var total = 0.0;
+  var sum = f.w;
+  var best = 0.0;
+  var level = select(NONE, me.z, core);
+  for (var k = 0; k < 4; k++) {
+    let c = vec2i(x, y) + steps[k];
+    if (any(c < vec2i(0)) || any(c >= vec2i(M))) { total += f.x; continue; }
+    let j = c.y * M + c.x;
+    let near = own[j];
+    let d = link(f.x, field[j].x);
+    total += d;
+    sum += d * near.x;
+    if (field[j].z > 0.002) {
+      if (core) { best = max(best, near.y * FADE); }
+      level = max(level, select(near.z - 0.05, near.z, core));
+    } else if (!core) { level = max(level, near.z - 0.02); }
+  }
+  let here = max(mix(me.x, sum / (total + f.y), 1.5), 0.0);
+  own[i] = vec4f(here, max(here, best), level, 0.0);
+}
+`;
+export const ownRedWGSL = ownSweep(0);
+export const ownBlackWGSL = ownSweep(1);
+
+/** Each piece's level climbs or falls by its own chain. What the rest of the game reads is worked out from that. */
+export const ownTallyWGSL = common + ownTypes + /* wgsl */ `
+@group(0) @binding(4) var<storage, read> G: Globals;
+@group(0) @binding(7) var<storage, read_write> phi: array<f32>;
+@group(0) @binding(8) var<storage, read_write> tally: array<atomic<u32>, ${TALLIES}>;
+@group(0) @binding(9) var<storage, read> field: array<vec4f>;
+const BRIGHT: f32 = 0.085;
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  if (P.count == 0u || mats[0].a.x < 0.0 || G.done == 1u) { return; }
+  let i = gid.y * u32(M) + gid.x;
+  var me = own[i];
+  if (field[i].z > 0.002) {
+    if (P.hold == 0.0) { me.z = clamp(me.z + G.dt * (me.y - 1.0) / P.chainTime, P.startLevel, 14.0); }
+    own[i] = me;
+    atomicMax(&tally[9], u32(me.y * 1048576.0));
+    atomicMax(&tally[55], u32((me.z - P.startLevel) * 65536.0));
+  }
+  phi[i] = BRIGHT * min(me.x, 2.0) * exp(clamp(me.z - G.level, -60.0, 2.0));
+}
+`;
 
 export const tallyWGSL = common + /* wgsl */ `
 @group(0) @binding(4) var<storage, read> G: Globals;
@@ -478,26 +591,42 @@ fn main() {
 
   G.made = after / 268435456.0;
   G.chain = select(0.0, after / before, before > 0.0);
+  if (P.deep == 1.0) { G.chain = after / 1048576.0; }
   if (P.hold == 1.0) { return; }
 
   let growth = (G.chain - 1.0) / P.chainTime;
-  G.level = clamp(G.level + G.dt * growth, P.startLevel, 14.0);
+  // With the deep rules the level is that of the liveliest piece.
+  let liveliest = P.startLevel + take(55u) / 65536.0;
+  G.level = select(clamp(G.level + G.dt * growth, P.startLevel, 14.0), liveliest, P.deep == 1.0);
   G.time += G.dt;
 
-  let row = G.step * ${LOG_VECS}u;
+  let row = G.step % MAX_STEPS * ${LOG_VECS}u;
   log[row] = vec4f(G.time, G.dt, G.chain, G.level);
   log[row + 1u] = vec4f(coreBurned, fuelBurned, squeezed / alive, peak);
   log[row + 2u] = vec4f(cx / alive, cy / alive, fastest, alive);
   log[row + 3u] = vec4f(take(10u), take(11u), take(12u), take(16u)) / 4096.0;
   log[row + 4u] = vec4f(take(17u) / 4096.0, take(18u) / 256.0, take(19u) / 1024.0 / f32(M * M), 0.0);
+  if (P.deep == 1.0) {
+    for (var i = 0u; i < 6u; i++) {
+      let t = 24u + i * 4u;
+      log[row + 5u + i] = vec4f(take(t), take(t + 1u), take(t + 2u), take(t + 3u)) / 4096.0;
+    }
+    let cracked = take(48u) / 4096.0;
+    log[row + 11u] = vec4f(cracked / max(take(49u), 1.0), take(50u) / 1024.0, take(51u) / 1024.0, take(52u) / 1024.0 / f32(M * M));
+    log[row + 12u] = vec4f(take(53u), take(54u), 0.0, 0.0) / 1024.0 / f32(M * M);
+  }
   G.step += 1u;
 
   // Stop a little after a real burst, or when time runs out on a dud.
+  // An endless shot only stops when it is told to.
+  let endless = P.endTime > 1e8;
   let used = max(coreBurned / max(P.coreCount, 1.0), fuelBurned / max(P.fuelCount, 1.0));
-  if (used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
-  if (G.time > P.endTime || (G.stopAt > 0.0 && G.time > G.stopAt) || G.step >= MAX_STEPS) { G.done = 1u; }
+  if (!endless && used > 0.002 && G.stopAt == 0.0 && growth < 0.0) { G.stopAt = G.time + P.burstTime; }
+  // With the deep rules, a shot is not over while something solid is still on its way, or while the chain is growing.
+  let moving = ((take(23u) > 0.02 * f32(P.count) && G.chain > 0.3) || G.chain > 1.002) && G.time < 8.0 * P.endTime;
+  if ((G.time > P.endTime && !moving) || (G.stopAt > 0.0 && G.time > G.stopAt) || (!endless && G.step >= MAX_STEPS)) { G.done = 1u; }
 
-  var dt = min(P.dtMax, 0.4 / max(fastest, 0.001));
+  var dt = min(P.dtMax, select(0.4, 0.6, P.deep == 1.0) / max(fastest, 0.001));
   // Once the reaction is strong enough to matter, follow it closely.
   if (G.level > -6.0 && growth > 0.0) { dt = min(dt, 0.35 / growth); }
   G.dt = max(dt, 0.0015);
@@ -508,6 +637,7 @@ export const drawParticlesWGSL = common + /* wgsl */ `
 struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
+@group(0) @binding(16) var<storage, read> strain: array<vec4f>;
 
 struct Out {
   @builtin(position) at: vec4f,
@@ -549,6 +679,12 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     out.colour = ramp(log2(1.0 / p.volume + 1.0) / 3.6);
   } else if (view.mode == 3.0) {
     out.colour = mats[id].c.xyz * 0.22 + mats[id].g.xyz * 0.7 * select(0.0, p.burned, id >= 8u);
+  } else if (view.mode == 4.0) {
+    // Bent pieces warm up in colour, and cracked ones go pale.
+    let s = strain[i];
+    out.colour = mix(mats[id].c.xyz * 0.25 + ramp(length(s.xy) * 9.0) * smoothstep(0.002, 0.02, length(s.xy)), vec3f(0.92, 0.95, 1.0), s.z * 0.85);
+  } else if (view.mode > 4.0) {
+    out.colour = mix(mats[id].c.xyz, mats[id].g.xyz, p.burned * f32(id >= 8u)) * 0.26;
   } else {
     let hot = mix(vec3f(1.0, 0.66, 0.36), vec3f(1.0, 0.95, 0.86), smoothstep(0.35, 0.9, warm));
     var base = select(mats[id].c.xyz, mix(mats[id].c.xyz, mats[id].g.xyz, p.burned), id >= 8u);

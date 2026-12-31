@@ -30,7 +30,7 @@ A chapter opens when all but two missions in the one before it are done. A tick 
 
 `order(number)` builds a mission from a number between 0 and 9999. It picks a design from `orders-data.ts`, which the simulation really fired, and sets limits that this design meets. So every order can be filled. The order of the day turns the date into a number, so everybody gets the same one and no server is needed.
 
-If a material changes, fire the designs again with `node test/orders.mjs`, which rewrites `orders-data.ts`.
+If a material changes, fire the designs again with `node test/orders.mjs`, which rewrites `orders-data.ts`. Graphics devices differ by a few percent, and the extra goal of an order asks for 98% of the score measured here, so on another device the archive's design may need a cell or three more of one ring.
 
 ## What the browser keeps
 

@@ -1,4 +1,5 @@
 import { BOARD, litBy, type Board } from './sim/board';
+import { DEEP_FROM } from './sim/deep';
 import { MAT, usesHum, type MaterialName } from './sim/materials';
 import type { ShotResult } from './sim/sim';
 
@@ -86,9 +87,66 @@ function explainHum({ cells }: Board, { readings, bestGlow, glow }: ShotResult):
   };
 }
 
+type Shown = 'flow' | 'light' | 'cracked' | 'damp' | 'sour' | 'spore' | 'ringing' | 'glow' | 'ice' | 'water' | 'salt' | 'iron' | 'moss' | 'puffball' | 'yeast' | 'coal' | 'tar' | 'tinder' | 'chalk' | 'copper' | 'jar' | 'filament' | 'fuse' | 'suncloth' | 'witness' | 'magnet';
+
+/** What each deep material did, best story first. `if` names the material it takes, and `past` how far it must have turned. */
+const DEEDS: { of: Shown; if: MaterialName; past: number; verdict: string; says: (share: string) => string }[] = [
+  { of: 'witness', if: 'witness', past: 0.3, verdict: 'The witness saw it', says: () => 'Enough chain crossed the witness to change it, so it carries current now.' },
+  { of: 'glow', if: 'lantern', past: 0.3, verdict: 'The lanterns lit', says: (x) => `The lanterns filled to ${x}.` },
+  { of: 'yeast', if: 'yeast', past: 0.2, verdict: 'It rose', says: (x) => `${x} of the yeast swelled up.` },
+  { of: 'moss', if: 'moss', past: 0.2, verdict: 'It grew', says: (x) => `${x} of the moss found the damp and light it needs.` },
+  { of: 'tar', if: 'tar', past: 0.2, verdict: 'The tar caught fire', says: (x) => `${x} of the tar burned.` },
+  { of: 'coal', if: 'coal', past: 0.2, verdict: 'The coal caught', says: (x) => `${x} of the coal burned.` },
+  { of: 'water', if: 'water', past: 0.1, verdict: 'It boiled', says: (x) => `${x} of the water turned to steam.` },
+  { of: 'ice', if: 'ice', past: 0.2, verdict: 'The ice melted', says: (x) => `${x} of the ice melted.` },
+  { of: 'suncloth', if: 'suncloth', past: 0.2, verdict: 'Light made current', says: (x) => `Light woke ${x} of the suncloth, which then poured out current.` },
+  { of: 'fuse', if: 'fuse', past: 0.3, verdict: 'The fuse went', says: (x) => `${x} of the fuse burned out and cut the current off.` },
+  { of: 'filament', if: 'filament', past: 0.3, verdict: 'The light came on', says: (x) => `The filament glowed at ${x} of its best.` },
+  { of: 'iron', if: 'iron', past: 0.15, verdict: 'The iron rusted', says: (x) => `${x} of the iron rusted away.` },
+  { of: 'chalk', if: 'chalk', past: 0.15, verdict: 'The chalk fizzed', says: (x) => `${x} of the chalk fizzed away in the sour air.` },
+  { of: 'ringing', if: 'bell', past: 0.1, verdict: 'The bells rang', says: (x) => `The bells reached ${x} of full voice.` },
+  { of: 'puffball', if: 'puffball', past: 0.2, verdict: 'The puffballs burst', says: (x) => `${x} of the puffballs burst and let their spores out.` },
+  { of: 'tinder', if: 'tinder', past: 0.2, verdict: 'The tinder flared', says: (x) => `${x} of the tinder burned.` },
+  { of: 'salt', if: 'salt', past: 0.2, verdict: 'The salt got wet', says: (x) => `${x} of the salt drank enough damp to carry current.` },
+];
+
+/** What to try when something on the board did nothing. */
+const WANTS: { of: Shown; if: MaterialName; under: number; tip: string }[] = [
+  { of: 'witness', if: 'witness', under: 0.3, tip: 'Witness needs a growing chain. Put it closer to the core, or make the core work harder.' },
+  { of: 'filament', if: 'filament', under: 0.3, tip: 'The filament needs more current. Make one unbroken path from jar to filament to stake, as short and thick as you can.' },
+  { of: 'coal', if: 'coal', under: 0.05, tip: 'Coal is slow to catch. Pack tinder or tar against it, and keep it dry.' },
+  { of: 'tar', if: 'tar', under: 0.05, tip: 'Tar needs a flame. Put tinder against it.' },
+  { of: 'tinder', if: 'tinder', under: 0.2, tip: 'Tinder catches from current, bright light or heat. Put it in a circuit, or beside a filament.' },
+  { of: 'moss', if: 'moss', under: 0.2, tip: 'Moss wants damp and light together. Put water on one side of it and a glowing filament on the other.' },
+  { of: 'yeast', if: 'yeast', under: 0.2, tip: 'Yeast wants spores, damp or gentle warmth. A burst puffball close by does it best.' },
+  { of: 'suncloth', if: 'suncloth', under: 0.2, tip: 'Suncloth needs a light close by, such as a filament.' },
+  { of: 'ice', if: 'ice', under: 0.2, tip: 'Ice needs something warm against it to melt.' },
+  { of: 'water', if: 'water', under: 0.1, tip: 'To make steam, put burning coal or tar right against the water.' },
+  { of: 'iron', if: 'iron', under: 0.15, tip: 'Magnets and coils pull iron, and vinegar rusts it. Bring one of them closer.' },
+  { of: 'chalk', if: 'chalk', under: 0.15, tip: 'Chalk needs vinegar near it.' },
+  { of: 'puffball', if: 'puffball', under: 0.2, tip: 'Set off a little charge beside the puffball to burst it.' },
+];
+
+/** The story of a design without core: what turned, what broke, and what never got going. */
+function explainDeep({ cells }: Board, { readings }: ShotResult): Report {
+  const has = (name: MaterialName) => cells.includes(MAT[name]);
+  const most = (key: Shown) => readings.reduce((n, r) => Math.max(n, r[key] ?? 0), 0);
+  const done = DEEDS.filter((d) => has(d.if) && most(d.of) >= d.past);
+  const cracked = most('cracked');
+  const says = done.slice(0, 3).map((d) => d.says(percent(most(d.of))));
+  if (cracked >= 0.15 && says.length < 3) says.push(`The breakable pieces ended up ${percent(cracked)} cracked.`);
+  const want = WANTS.find((w) => has(w.if) && most(w.of) < w.under);
+  return {
+    verdict: done[0]?.verdict ?? (cracked >= 0.15 ? 'Something broke' : 'Not much happened'),
+    why: says.join(' ') || (most('flow') > 0.1 ? 'Current ran, but nothing on the board used it.' : 'Nothing on the board was hot, live, sour or shaken enough to change.'),
+    tip: want?.tip ?? 'Try the Fumes, Current, Light and Pull views to see what is spreading, and put something in its way.',
+  };
+}
+
 /** Says in plain words what happened and one thing to try. */
 export function explain(board: Board, rest: number, shot: ShotResult): Report {
   const has = (name: MaterialName) => board.cells.includes(MAT[name]);
+  if (!has('core') && board.cells.some((id) => id >= DEEP_FROM)) return explainDeep(board, shot);
   if (usesHum(board.cells)) {
     if (!has('core')) return explainHum(board, shot);
     // The core tells the main story, and the lanterns get a line of their own.
@@ -104,8 +162,8 @@ export function explain(board: Board, rest: number, shot: ShotResult): Report {
 
 function explainCore(board: Board, rest: number, shot: ShotResult): Report {
   const has = (name: MaterialName) => board.cells.includes(MAT[name]);
-  const chain = Math.max(0, ...shot.readings.map((r) => r.chain));
-  const squeeze = Math.max(0, ...shot.readings.map((r) => r.squeeze));
+  const chain = shot.readings.reduce((n, r) => Math.max(n, r.chain), 0);
+  const squeeze = shot.readings.reduce((n, r) => Math.max(n, r.squeeze), 0);
   const { gap, cover } = arrival(board);
   const good = shot.score >= 1;
 

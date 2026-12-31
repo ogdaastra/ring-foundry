@@ -40,7 +40,7 @@ describe('traces', () => {
   });
   it('keeps both ends and every peak when it thins', () => {
     const t = emptyTrace();
-    for (let i = 0; i < 5000; i++) push(t, { time: i, chain: i === 1237 ? 9 : 1, squeeze: i === 3001 ? 7 : 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0 });
+    for (let i = 0; i < 5000; i++) push(t, { time: i, chain: i === 1237 ? 9 : 1, squeeze: i === 3001 ? 7 : 1, reaction: 0, score: 0, drift: 0, speed: 0, heard: 0, glow: 0, flow: 0, light: 0, fumes: 0, cracked: 0 });
     const small = thin(t, 200);
     expect(small.time.length).toBeLessThan(210);
     expect([small.time[0], small.time.at(-1)]).toEqual([0, 4999]);

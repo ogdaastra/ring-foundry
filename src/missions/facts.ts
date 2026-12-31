@@ -52,6 +52,9 @@ export const bestChain = (shot: ShotResult) => shot.readings.reduce((most, r) =>
 export const PRICES: Record<MaterialName, number> = {
   core: 10, shell: 3, mirror: 5, charge: 1, fuel: 12, sponge: 4, foam: 1,
   wax: 2, clay: 2, bell: 8, echo: 6, lens: 7, hush: 3, lantern: 9, lode: 8,
+  glass: 3, iron: 4, rubber: 3, brick: 2, ice: 1, water: 1, salt: 1, moss: 2, puffball: 3, yeast: 2,
+  coal: 2, tar: 2, tinder: 1, vinegar: 2, chalk: 1,
+  copper: 6, jar: 9, filament: 7, stake: 3, coil: 9, magnet: 8, fuse: 4, suncloth: 10, witness: 11,
 };
 export const SPARK_PRICE = 40;
 

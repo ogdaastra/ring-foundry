@@ -1,4 +1,4 @@
-import { BOARD, MAX_RADIUS, type Design, type Spark } from './sim/board';
+import { BOARD, MAX_RADIUS, onBoard, type Design, type Spark } from './sim/board';
 import { MAT, type MaterialName } from './sim/materials';
 
 /**
@@ -14,6 +14,8 @@ export interface DesignFile {
   cells: string;
   /** Spark positions in sixteenths of a cell. */
   sparks: Spark[];
+  /** Only there when the design asks for the deep rules. */
+  deep?: true;
 }
 
 export const MAX_SPARKS = 64;
@@ -23,8 +25,8 @@ const FINE = 16;
 const MAX_PACKED = Math.ceil((BOARD * BOARD * 2 * 4) / 3);
 const IDS = new Set<number>(Object.values(MAT));
 
-/** True where a design may have material. Outside is left clear so there is room to watch the burst. */
-export const inBounds = (x: number, y: number) => Math.hypot(x + 0.5 - BOARD / 2, y + 0.5 - BOARD / 2) < MAX_RADIUS;
+/** True where a design may have material. The simulation has more room beyond it, so bursts can fly off the sides. */
+export const inBounds = (x: number, y: number) => onBoard([x + 0.5, y + 0.5]);
 
 /** Each run of equal cells becomes its material id, then its length, seven bits a byte with the low bits first. */
 export function packCells(cells: Uint8Array): string {
@@ -74,6 +76,7 @@ export function toFile(design: Design): DesignFile {
     seed: design.seed,
     cells: packCells(design.cells),
     sparks: design.sparks.map(([x, y]) => [Math.round(x * FINE), Math.round(y * FINE)]),
+    ...(design.deep ? { deep: true as const } : {}),
   };
 }
 
@@ -91,7 +94,7 @@ export function fromFile(data: unknown): Design {
     return [s[0] / FINE, s[1] / FINE];
   });
   const name = typeof f.name === 'string' ? f.name.trim().slice(0, MAX_NAME) : '';
-  return { name: name || 'Untitled', seed: Number.isInteger(f.seed) ? f.seed! >>> 0 : 1, cells, sparks };
+  return { name: name || 'Untitled', seed: Number.isInteger(f.seed) ? f.seed! >>> 0 : 1, cells, sparks, ...(f.deep === true ? { deep: true } : {}) };
 }
 
 export const emptyDesign = (name = 'Untitled'): Design => ({ name, seed: 1, cells: new Uint8Array(BOARD * BOARD), sparks: [] });

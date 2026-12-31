@@ -1,8 +1,9 @@
 // Checks what only shows when the parts meet: the first visit, a small laptop screen, advice that
 // fits the mission, the 3D rooms over a running shot, and the end of the story.
+// Add firstVisit, rooms or lastLetter to run only those parts.
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, end } = await serve();
+const { browser, url, check, watch, parts } = await serve();
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 /** What an 800 pixel high laptop screen has left inside the browser at 150%. */
 const viewport = { width: 1280, height: 680 };
@@ -106,5 +107,4 @@ async function lastLetter() {
   check('no page errors at the end of the story', !real(problems).length, real(problems).join('; '));
 }
 
-await Promise.all([firstVisit, rooms, lastLetter].map((part) => part().catch((error) => check(`${part.name} ran to the end`, false, error.stack))));
-await end();
+await parts({ firstVisit, rooms, lastLetter });

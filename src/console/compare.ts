@@ -2,7 +2,6 @@ import { fromFile } from '../design';
 import { VIEW_START, thumbnail } from '../draw/paint';
 import type { Game } from '../game';
 import { VIEW_CELLS, type Design } from '../sim/board';
-import { MAT } from '../sim/materials';
 import { Chart, INK, OTHER_INK } from './chart';
 import { $, asWindow, button, make } from './dom';
 import type { LogShot, ShotLog } from './log';
@@ -139,7 +138,7 @@ export class LogWindow {
       })));
     const chart = make('div', { className: 'compare-chart' });
     place.replaceChildren(make('div', { className: 'sides' }, side(a, da, OTHER_INK), middle, side(b, db, INK)), make('div', { className: 'compare-numbers' }, table, chart));
-    new Chart(chart, { channels: channelsFor(da.cells.includes(MAT.lantern) ? da.cells : db.cells), label: `Readings of shots ${a.number} and ${b.number} on one time scale. The table has the main values.` })
+    new Chart(chart, { channels: [...new Set([da, db].flatMap((d) => channelsFor(d.cells)))].filter((c) => a.trace[c] && b.trace[c]), label: `Readings of shots ${a.number} and ${b.number} on one time scale. The table has the main values.` })
       .show([{ trace: b.trace, colour: INK, name: `Shot ${b.number}` }, { trace: a.trace, colour: OTHER_INK, name: `Shot ${a.number}` }]);
   }
 }

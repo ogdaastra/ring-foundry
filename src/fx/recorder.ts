@@ -13,6 +13,9 @@ interface Keep { step: number; buffers: GPUBuffer[] }
  * show any other step it goes back to a copy and runs the real steps again. A
  * replay is therefore the same shot, not a film of it.
  */
+/** Steps of an endless shot that replay and the graphs cover. The shot itself goes on after that. */
+export const REMEMBER = 30_000;
+
 export class Recorder {
   /** Steps run so far in the shot now loaded in the simulator. */
   at = 0;
@@ -45,6 +48,7 @@ export class Recorder {
   }
 
   run(count: number) {
+    if (this.at >= REMEMBER) { this.sim.encodeSteps(count); this.at += count; return; }
     while (count > 0) {
       const next = Math.min(count, this.spacing - (this.at % this.spacing), ...this.resumed.filter((s) => s > this.at).map((s) => s - this.at));
       this.sim.encodeSteps(next);
@@ -57,7 +61,8 @@ export class Recorder {
 
   /** The shot really had this many steps. Anything kept after that was a guess. */
   end(steps: number) {
-    this.at = Math.min(this.at, steps);
+    // An endless shot was stopped by hand, so any steps after that really happened. The next seek goes back to a copy.
+    if (!this.sim.endless) this.at = Math.min(this.at, steps);
     const late = this.kept.filter((k) => k.step > steps);
     this.kept = this.kept.filter((k) => k.step <= steps);
     this.spare.push(...late.map((k) => k.buffers));

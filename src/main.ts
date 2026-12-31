@@ -9,11 +9,12 @@ import { bind, prefs } from './console/prefs';
 import { startEffects } from './fx/controls';
 import * as fx from './fx/lab';
 import { effects } from './fx/settings';
+import { REMEMBER } from './fx/recorder';
 import { Show } from './fx/show';
 import { MAX_NAME, emptyDesign, fromFile, ringDesign, toFile } from './design';
 import { checkDrawing } from './draw/checks';
 import { Editor } from './draw/editor';
-import { spreadSparks } from './draw/strokes';
+import { edgeSparks, spreadSparks } from './draw/strokes';
 import { events, type Game } from './game';
 import { MISSIONS } from './missions/campaign';
 import { CITATIONS } from './missions/citations';
@@ -23,8 +24,9 @@ import { startMissions } from './missions/start';
 import { PRESETS } from './presets';
 import { explain, suits } from './report';
 import { setUpRooms } from './rooms/index';
-import { Session } from './session';
+import { Session, starter } from './session';
 import { BOARD, PARTICLES_PER_CELL, VIEW_CELLS, boardOf, scoreOf, type Design, type Quality } from './sim/board';
+import { usesDeep } from './sim/deep';
 import { MAT, MATERIALS } from './sim/materials';
 import { Simulator, TUNING, type Reading, type ViewMode } from './sim/sim';
 import { receiveLinks, setUpSharing } from './share/share';
@@ -63,6 +65,8 @@ let round = 0;
 let away = false;
 /** Words the open mission rules out of any advice. */
 let avoid: readonly string[] = [];
+/** Missions and orders judge a shot when it ends, so theirs always end by themselves. */
+const onMission = () => document.body.dataset.place === 'missions';
 /** Set while a change to the drawing has not reached the simulator yet. */
 let waiting = 0;
 
@@ -74,7 +78,7 @@ const game: Game = {
   show: async (next, keep) => opened(await session.openNew(next, keep)),
   save: () => session.saveOwn(editor.drawing),
   leave: async () => opened(await session.restore()),
-  limit: (kit, words = []) => { avoid = words; toolbox.limit(kit); showDrawing(); },
+  limit: (kit, words = []) => { avoid = words; $('deep-row').hidden = !!kit; toolbox.limit(kit); showDrawing(); },
 };
 
 const seedBox = $<HTMLInputElement>('seed');
@@ -91,8 +95,28 @@ function reseed(seed: number) {
 seedBox.onchange = () => reseed(Math.min(999_999, Math.max(0, Math.round(seedBox.valueAsNumber || 0))));
 $('reseed').onclick = () => reseed(Math.floor(Math.random() * 1_000_000));
 
+const deepBox = $<HTMLInputElement>('deep');
+deepBox.onchange = () => {
+  session.deep = deepBox.checked;
+  session.save(editor.drawing);
+  drawingChanged();
+  tell('changed', design());
+};
+/** Views of things that only the deep rules have. */
+const DEEP_VIEWS = ['strain', 'air', 'current', 'light', 'pull'];
+function showDeep() {
+  const needed = usesDeep({ cells: editor.drawing.cells });
+  deepBox.checked = needed || session.deep;
+  deepBox.disabled = needed;
+  $('deep-note').textContent = needed ? 'A material on the board needs these.'
+    : 'Layers bend and crack, heat travels, and fumes, light and current spread.';
+  const view = $<HTMLSelectElement>('view');
+  for (const o of view.options) if (DEEP_VIEWS.includes(o.value)) o.hidden = o.disabled = !deepBox.checked;
+  if (view.selectedOptions[0]?.disabled) view.value = 'material';
+}
+
 const quality = () => $<HTMLSelectElement>('quality').value as Quality;
-const design = (): Design => ({ name: session.name, seed: session.seed, ...editor.drawing });
+const design = (): Design => ({ name: session.name, seed: session.seed, ...(session.deep ? { deep: true } : {}), ...editor.drawing });
 const isEmpty = () => !editor.drawing.cells.some((id) => id);
 
 const editor = new Editor($<HTMLCanvasElement>('draft'), emptyDesign(), {
@@ -134,6 +158,7 @@ const countdown = new Countdown((count) => {
 /** Everything around the board that depends on what is drawn. */
 function showDrawing() {
   const empty = isEmpty();
+  if (session) showDeep();
   fireButton.disabled = !sim || mode === 'checking' || (mode === 'design' && empty);
   checkButton.disabled = !sim || empty;
   $<HTMLButtonElement>('undo').disabled = !editor.canUndo;
@@ -197,12 +222,19 @@ function putOnBoard() {
     rest = value;
     $('rest-note').textContent = isEmpty() ? '' : !editor.drawing.cells.includes(MAT.core) ? 'The chain only grows above 1, and it needs a core.' : value >= 1 ? 'Above 1, so it will start early.' : 'It grows above 1. Squeezing raises it.';
     dirty = true;
+    // Each separate piece has a chain of its own, and the dial shows the highest.
+    sim?.chainOfPieces(editor.drawing.cells).then((all) => {
+      if (mine !== round || all.length < 2) return;
+      const more = all.length > 5 ? ` and ${all.length - 5} more` : '';
+      $('rest-note').textContent = `${all.length} separate pieces of core, each with its own chain: ${all.slice(0, 5).map((v) => v.toFixed(2)).join(', ')}${more}.`;
+    }).catch(broke);
     tell('rest', { design: design(), chain: value });
   }).catch(broke);
 }
 
 async function fire() {
   if (!sim) return;
+  editor.complete();
   if (waiting) putOnBoard();
   const mine = round;
   fireButton.disabled = true;
@@ -214,7 +246,7 @@ async function fire() {
     // Holding the count, or opening another design, has already cleared the board.
     if (!go || mine !== round || !sim) return;
   }
-  sim.fire();
+  sim.fire(!onMission() && prefs.ends === 'hand');
   readings = [];
   owed = 0;
   setMode('shot');
@@ -239,7 +271,8 @@ function finish() {
 }
 
 async function collect() {
-  if (!sim || reading) return;
+  // Past this an endless shot plays on, but its graphs and replay are full.
+  if (!sim || reading || (sim.endless && readings.length >= REMEMBER)) return;
   reading = true;
   const mine = round;
   try {
@@ -260,7 +293,10 @@ function frame(now: number) {
   const elapsed = Math.min(now - lastFrame, 100) / 1000;
   lastFrame = now;
   if (mode === 'shot' && !paused && inFlight < 2) {
-    owed += elapsed * 60 * +$<HTMLSelectElement>('speed').value;
+    // A long flight with nothing else going on plays faster, until the chain wakes up.
+    const last = readings.at(-1);
+    const hurry = last && last.time > 60 && last.level < -12 && last.alive > 1 && !onMission() ? 3 : 1;
+    owed += elapsed * 60 * hurry * +$<HTMLSelectElement>('speed').value;
     const steps = Math.min(Math.floor(owed), 16);
     if (steps > 0) {
       owed = Math.min(owed - steps, 4);
@@ -389,10 +425,11 @@ async function start() {
     open: async (from) => opened('starter' in from ? await session.openNew(from.starter) : await session.openSaved(from.saved)),
     restore: (file) => {
       if (mode !== 'design') putOnBoard();
-      const { cells, sparks } = fromFile(file);
+      const { cells, sparks, deep } = fromFile(file);
+      session.deep = !!deep;
       editor.apply({ cells, sparks });
     },
-    gone: async () => opened(await session.openNew(PRESETS[0].design)),
+    gone: async () => opened(await session.openNew(starter(PRESETS[0].design))),
   });
   setUpSharing(game);
   setUpRooms(game, (gone) => {
@@ -404,7 +441,7 @@ async function start() {
   const linked = await receiveLinks(game).open();
   if (!linked) opened(await session.restore());
   $('designs').onclick = () => { library.show().catch(console.error); };
-  $('new').onclick = async () => { opened(await session.openNew()); $('draft').focus(); };
+  $('new').onclick = async () => { opened(await session.openNew(starter(emptyDesign()))); $('draft').focus(); };
   nameBox.onchange = () => {
     session.name = nameBox.value.trim().slice(0, MAX_NAME) || 'Untitled';
     nameBox.value = session.name;
@@ -425,6 +462,8 @@ async function start() {
 
 fireButton.onclick = () => {
   if (mode === 'design') fire().catch(broke);
+  // Stopping an endless shot ends it there and reads it out.
+  else if (mode === 'shot' && sim?.endless && readings.length) finish();
   else putOnBoard();
 };
 pauseButton.onclick = () => { if (mode === 'counting') return countdown.now(); paused = !paused; setMode(mode); };
@@ -432,6 +471,7 @@ checkButton.onclick = () => { speedCheck(); };
 $('undo').onclick = () => editor.undo();
 $('redo').onclick = () => editor.redo();
 $('clear').onclick = () => { const { cells, sparks } = emptyDesign(); editor.apply({ cells, sparks }); };
+$('edge').onclick = () => editor.apply(edgeSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
 $('spread').onclick = () => editor.apply(spreadSparks(editor.drawing, +$<HTMLSelectElement>('spread-count').value));
 for (const id of ['settings']) {
   const box = $<HTMLDialogElement>(id);
@@ -439,6 +479,7 @@ for (const id of ['settings']) {
   box.onclick = (e) => { if (e.target === box || (e.target as Element).closest('.close')) box.close(); };
 }
 bind('count', $<HTMLSelectElement>('count'));
+bind('ends', $<HTMLSelectElement>('ends'));
 bind('lights', $<HTMLSelectElement>('lights'), showLights);
 $<HTMLSelectElement>('quality').onchange = putOnBoard;
 for (const id of ['view', 'haze']) $(id).onchange = () => { dirty = true; };
@@ -452,7 +493,7 @@ async function photo() {
   canvas.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
 }
 
-Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim } });
+Object.assign(window, { ringFoundry: { Simulator, fx, show: () => show, photo, PRESETS, TUNING, MATERIALS, game, editor, ringDesign, toFile, fromFile, current: () => sim, readings: () => readings } });
 // test/campaign.mjs judges its shots with the missions' own goals.
 Object.assign((window as unknown as { ringFoundry: object }).ringFoundry, { MAT, BOARD, emptyDesign, MISSIONS, passes, orderById, measure, CITATIONS });
 // test/gpu.mjs opens the page at #lab and drives the simulator itself, so the game stays off there.

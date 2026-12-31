@@ -1,7 +1,7 @@
 // Draws, saves, reloads and fires on the real page, with real mouse and keyboard input.
 import { serve } from './serve.mjs';
 
-const { browser, url, check, watch, end } = await serve();
+const { browser, url, check, watch, quicker, end } = await serve();
 const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
 const shots = process.env.SHOTS; // Folder for screenshots, if you want to look.
 try {
@@ -33,6 +33,7 @@ try {
   // Redraw the first starter by hand.
   const starter = await file();
   await pick('New');
+  await pick('Ring');
   check('an empty board says how to begin', await page.locator('#start').isVisible());
   check('an empty board cannot be fired', await page.locator('#fire').isDisabled());
   const blank = await file();
@@ -52,7 +53,8 @@ try {
   for (let i = 0; i < 4; i++) await page.keyboard.press('Control+y');
   check('redo brings it all back', JSON.parse(await file()).cells === JSON.parse(starter).cells && JSON.parse(await file()).sparks.length === 16);
 
-  // Fire the drawing.
+  // Fire the drawing. Low detail is enough here, and takes half the time.
+  await quicker(page);
   await page.selectOption('#speed', '6');
   await page.click('#fire');
   await page.waitForFunction(() => document.body.dataset.mode === 'done', null, { timeout: 120_000 });
@@ -115,6 +117,8 @@ try {
   const other = await context.newPage();
   await other.goto(`${url}#blind`);
   await other.waitForFunction(() => document.getElementById('name').value);
+  await pick('Ring');
+  await pick('Ring', other);
   await drag([[-70, 0], [-60, 0]]);
   await saved();
   await drag([[0, 70], [6, 70]], { p: other });
@@ -142,6 +146,7 @@ try {
   await look('heart');
 
   // What missions and share links build on.
+  await quicker(page);
   const kept = await page.evaluate(async () => {
     const { game, PRESETS } = window.ringFoundry;
     window.heard = { files: [] };
@@ -170,6 +175,7 @@ try {
   await bare.goto(url);
   await bare.waitForSelector('#problem:not([hidden])');
   check('the message about it fits on the screen', await bare.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+  await pick('Ring', bare);
   const before = await file(bare);
   await drag([[60, 0], [70, 0]], { p: bare });
   check('drawing works without a graphics device', await file(bare) !== before && await bare.locator('#fire').isDisabled());
@@ -179,6 +185,7 @@ try {
   await locked.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: { open() { throw new Error('blocked'); } } }));
   await locked.goto(`${url}#blind`);
   await locked.waitForFunction(() => document.getElementById('name').value);
+  await pick('Ring', locked);
   await drag([[60, 0], [70, 0]], { p: locked });
   await locked.waitForFunction(() => /Not saved/.test(document.getElementById('saved').textContent));
   check('no page errors', problems.length === 0, problems.join('; '));

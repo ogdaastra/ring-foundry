@@ -26,6 +26,9 @@ function painted(name: string, sparks: Spark[], ...shapes: [MaterialName, Shape]
   return { name, seed: 1, cells, sparks: sparks.map(([x, y]): Spark => [c + x, c + y]) };
 }
 
+/** A jar, a gap to fill between x = -20 and 20, and a stake, joined by copper at this height. */
+const wire = (y: number): [MaterialName, Shape][] => [['copper', box(-50, y - 3, 100, 6)], ['void' as MaterialName, box(-10, y - 3, 20, 6)], ['jar', box(-64, y - 8, 14, 16)], ['stake', box(50, y - 8, 14, 16)]];
+
 export const PRESETS: Preset[] = [
   preset('even', 'Even squeeze', 'Sixteen sparks press the core from every side at once.', 16,
     ['core', 12], ['shell', 6], ['charge', 32]),
@@ -50,4 +53,26 @@ export const PRESETS: Preset[] = [
       ['bell', disc(0, 0, 7)], ['lantern', disc(26, -26, 4)], ['lantern', disc(-26, 26, 4)], ['lantern', disc(26, 26, 4)], ['lantern', disc(-26, -26, 4)]) },
   preset('beacon', 'Beacon', 'A dark lantern holds the chain back until the bells wake it.', 16,
     ['core', 14], ['lantern', 3], ['shell', 6], ['bell', 2], ['charge', 38]),
+  { id: 'greenhouse', note: 'A jar lights a filament. The light and the damp from the water wake the moss, and it grows into the gap.',
+    design: painted('Greenhouse', [], ...wire(-6), ['filament', box(-10, -9, 20, 6)], ['moss', box(-16, 3, 32, 8)], ['water', box(-20, 16, 40, 12)], ['glass', box(-24, 29, 48, 3)], ['glass', box(-24, 3, 3, 29)], ['glass', box(21, 3, 3, 29)]) },
+  { id: 'relay', note: 'Light crosses the gap. The filament wakes the suncloth, and the suncloth powers a coil that hauls iron in from both sides.',
+    design: painted('Relay', [], ...wire(-32), ['filament', box(-14, -35, 28, 6)], ['suncloth', box(-16, -24, 32, 8)], ['copper', box(-3, -16, 6, 8)], ['coil', box(-8, -8, 16, 16)], ['copper', box(-3, 8, 6, 30)], ['stake', box(-8, 38, 16, 10)],
+      ['iron', disc(-24, 0, 6)], ['iron', disc(24, 0, 6)]) },
+  { id: 'slowburn', note: 'Current lights the tinder, tinder lights the tar and coal, and the ice has a bad day.',
+    design: painted('Slow burn', [], ...wire(0), ['tinder', box(-10, -3, 20, 6)], ['coal', box(-16, -15, 32, 12)], ['tar', box(-16, 3, 32, 7)], ['coal', box(-16, 10, 32, 6)], ['ice', box(-16, -27, 32, 11)], ['water', box(-16, 17, 32, 10)], ['brick', box(-20, -31, 40, 4)], ['brick', box(-20, 27, 40, 4)]) },
+  { id: 'cellar', note: 'Vinegar in the middle. Its fumes rust the iron, unless the chalk drinks them first.',
+    design: painted('Vinegar cellar', [], ['glass', (x, y) => Math.hypot(x, y) < 44 && Math.hypot(x, y) > 40], ['vinegar', disc(0, 0, 11)], ['iron', box(-32, -12, 9, 24)], ['chalk', box(15, -20, 5, 40)], ['iron', box(24, -12, 9, 24)]) },
+  { id: 'bakery', note: 'A small bang bursts the puffballs, and the spores set the yeast rising.',
+    design: painted('Bakery', [[0, 0]], ['brick', (x, y) => { const r = Math.hypot(x, y); return r > 48 && r < 54; }], ['yeast', (x, y) => { const r = Math.hypot(x, y); return r > 22 && r < 32; }], ['puffball', (x, y) => { const r = Math.hypot(x, y); return r > 9 && r < 17; }], ['charge', disc(0, 0, 5)]) },
+  { id: 'window', note: 'One bang, four walls. Glass shatters, iron dents, brick cracks and rubber springs back. Try the Bending view.',
+    design: painted('Four walls', [[0, 0]], ['glass', box(-34, -14, 5, 28)], ['iron', box(29, -14, 5, 28)], ['brick', box(-14, -34, 28, 5)], ['rubber', box(-14, 29, 28, 5)], ['charge', disc(0, 0, 13)]) },
+  { id: 'observer', note: 'The witness only carries current once a chain has passed it. When the core goes, the light comes on.',
+    design: { ...ringDesign('Witness', 16, [['core', 12], ['shell', 6], ['charge', 32]]) } },
 ];
+
+// The witness starter is the first one with a lamp wired up outside it.
+{
+  const design = PRESETS.find((p) => p.id === 'observer')!.design;
+  const add = painted('', [], ['jar', box(-20, 80, 12, 12)], ['copper', box(-8, 84, 5, 5)], ['witness', box(-3, 76, 8, 13)], ['filament', box(5, 84, 10, 5)], ['stake', box(15, 80, 12, 12)]);
+  add.cells.forEach((id, i) => { if (id) design.cells[i] = id; });
+}

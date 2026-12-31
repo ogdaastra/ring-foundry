@@ -96,7 +96,7 @@ h3 { font-size: 0.97rem; font-weight: 700; margin-top: 0.3rem; }
 .saved.failed { color: var(--bad); }
 
 /* Tools, mission card (when there is one), board, right bay. Only the bays scroll, never the page. */
-main { display: grid; grid-template-columns: 78px minmax(664px, 1fr) minmax(var(--bay), max(430px, 26vw)); min-height: 0; gap: 2px; }
+main { display: grid; grid-template-columns: 100px minmax(642px, 1fr) minmax(var(--bay), max(430px, 26vw)); min-height: 0; gap: 2px; }
 main > section { padding: 0.75rem 0.95rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; min-height: 0; }
 main > section:not(.stage) { background: var(--ground); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; box-shadow: inset 0 1px 0 var(--shine); }
 
@@ -122,17 +122,23 @@ label { display: inline-flex; align-items: center; gap: 0.4rem; }
 input { accent-color: #a8481c; }
 
 .tools { display: flex; flex-direction: column; justify-content: space-between; gap: 0.6rem; padding: 0.6rem 0.4rem; background: var(--ground); box-shadow: inset 0 1px 0 var(--shine); overflow-y: auto; scrollbar-width: none; }
-.tools > div { display: grid; gap: 0.2rem; }
-.tools button { display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0; line-height: 1.15; }
+.tools > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem; }
+.tools button { display: grid; justify-items: center; gap: 0.05rem; padding: 0.3rem 0; line-height: 1.15; font-size: 0.87rem; }
 .tools button:not([aria-pressed='true']) { background: transparent; border-color: transparent; box-shadow: none; }
 .tools button:hover:not(:disabled) { border-color: var(--edge); }
 .tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.3rem; }
 .palette button { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.25rem; min-height: 34px; text-align: left; line-height: 1.1; }
+.shelves { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.shelves button { padding: 0.1rem 0.5rem; min-height: 30px; }
 .palette canvas, .palette i { width: 26px; height: 26px; border-radius: 2px; flex: none; }
 .palette i { border: 1.5px dashed var(--quiet); }
+/* The bay scrolls when it is full. Without this its words would be squashed over each other. */
+main > .bench { gap: 0.42rem; }
+.bench > * { flex: none; }
 .bench .note { min-height: 2.8em; }
+#deep-note { min-height: 0; }
 .bench h2 + .note { margin-top: -0.35rem; }
 #seed { width: 8rem; }
 #share-link { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; padding: 0.3rem 0.5rem; min-height: 34px; }
@@ -142,6 +148,10 @@ input { accent-color: #a8481c; }
 .rest { border-top: 2px solid var(--wall); padding-top: 0.55rem; }
 .rest p { color: var(--quiet); min-height: 1.4em; }
 .rest ul { list-style: none; padding: 0; color: var(--bad); display: grid; gap: 0.3rem; }
+.ticks { display: flex; gap: 0.3rem 1.2rem; flex-wrap: wrap; }
+.ticks:not(:has(label:not([hidden]))) { display: none; }
+.piece { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0.3rem; }
+.piece button { padding: 0.2rem 0.3rem; }
 .row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 
 .stage { align-items: center; justify-content: space-between; background: var(--wall); position: relative; padding: 0.6rem 0.8rem !important; }
@@ -204,14 +214,14 @@ li:has(.remove) .card canvas { margin-bottom: -1.9rem; }
 
 @media (max-width: 1060px) {
   body { height: auto; min-height: 100vh; }
-  main { grid-template-columns: 78px minmax(0, 1fr); }
+  main { grid-template-columns: 100px minmax(0, 1fr); }
   main > section:not(.stage) { grid-column: 1 / -1; overflow: visible; }
   .desk { flex-wrap: wrap; }
 }
 @media (max-width: 700px) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
   .tools { flex-direction: row; overflow-x: auto; }
-  .tools > div { grid-auto-flow: column; }
+  .tools > div { grid-template-columns: none; grid-auto-flow: column; }
   .tools button { min-width: 48px; }
   .screen { width: 100%; }
   .fields { grid-template-columns: 1fr; }

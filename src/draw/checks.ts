@@ -1,5 +1,6 @@
 import { BOARD, litBy, type Drawing } from '../sim/board';
-import { MAT } from '../sim/materials';
+import { usesDeep } from '../sim/deep';
+import { MAT, type MaterialName } from '../sim/materials';
 
 /** Cells that are not part of any two by two block of their own material. */
 export function thinCells(cells: Uint8Array): number {
@@ -20,11 +21,16 @@ export function checkDrawing({ cells, sparks }: Drawing): string[] {
   if (!cells.some((id) => id)) return [];
   const out: string[] = [];
   const lantern = cells.includes(MAT.lantern);
+  const has = (...names: MaterialName[]) => names.some((n) => cells.includes(MAT[n]));
+  // Plenty happens without core or charge once the deep materials are out.
+  const deep = usesDeep({ cells });
+  if (has('jar') && !has('stake')) out.push('There is no stake, so the current has nowhere to go.');
+  if (has('coil', 'filament', 'fuse') && !has('jar', 'suncloth')) out.push('Nothing pours out current. Add a jar.');
   // Bells and lanterns are worth firing on their own.
-  if (!cells.includes(MAT.core) && !lantern && !cells.includes(MAT.bell)) out.push('There is no core, so nothing can react.');
+  if (!deep && !cells.includes(MAT.core) && !lantern && !cells.includes(MAT.bell)) out.push('There is no core, so nothing can react.');
   if (lantern && !cells.includes(MAT.bell)) out.push('There is no bell, so the lantern will stay dark.');
   if (!cells.includes(MAT.charge)) {
-    if (!cells.includes(MAT.lode)) out.push('There is no charge, so nothing will push.');
+    if (!deep && !cells.includes(MAT.lode)) out.push('There is no charge, so nothing will push.');
   } else {
     const idle = sparks.filter((s) => !litBy(s, cells).length).length;
     if (idle === sparks.length) out.push('No spark touches the charge, so it will not burn. Use the Spark tool.');

@@ -146,7 +146,7 @@ export class Show {
   private goOn() {
     const last = this.rows[this.rows.length - 1];
     const burst = last && this.hooks.score(last) >= 1;
-    if (!burst || this.extra >= EXTRA_RUNS) return this.ready();
+    if (!burst || this.sim.endless || this.extra >= EXTRA_RUNS) return this.ready();
     this.extra++;
     this.recorder.resume();
   }

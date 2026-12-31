@@ -1,7 +1,7 @@
 import { fromFile, type DesignFile } from '../design';
 import { thumbnail } from '../draw/paint';
 import { PRESETS } from '../presets';
-import type { Session } from '../session';
+import { starter, type Session } from '../session';
 import type { Design } from '../sim/board';
 import type { Saved } from '../store';
 
@@ -32,7 +32,7 @@ export class Library {
     await this.session.idle();
     const [saved, shots] = store ? await Promise.all([store.list(), id ? store.shots(id) : []]) : [[], []];
     this.section('starters', PRESETS.map(({ design, note }) =>
-      this.card(design, design.name, note, () => this.hooks.open({ starter: design }))));
+      this.card(design, design.name, note, () => this.hooks.open({ starter: starter(design) }))));
     this.section('mine', saved.map((s) => {
       const card = this.card(s.file, s.file.name, `${s.id === this.session.id ? 'Open now' : `Changed ${when.format(s.updated)}`}`,
         () => this.hooks.open({ saved: s }));

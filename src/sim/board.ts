@@ -1,17 +1,23 @@
 import { MAT, MATERIALS } from './materials';
+import { layersOf } from './pieces';
 
 /** Cells along one side of the board. */
 export const BOARD = 256;
-/** Designs must stay inside this radius so there is room to watch them burst. */
+/** How far the drawing area reaches from the centre to each side. All of the board that shows can be drawn on. */
+export const REACH = 100;
+/** The board was once a circle of this radius. The starters and missions made then still keep to it. */
 export const MAX_RADIUS = 92;
 /** How fast a burn front crosses the charge, in cells per unit of time. */
 export const BURN_SPEED = 2.2;
 
 /** How many cells the screen shows from side to side. */
-export const VIEW_CELLS = 200;
+export const VIEW_CELLS = 2 * REACH;
 
 /** Where a spark sits, in cells from the top left corner of the board. */
 export type Spark = [x: number, y: number];
+
+/** Whether a point lies on the part of the board that can be drawn on. */
+export const onBoard = ([x, y]: Spark): boolean => Math.abs(x - BOARD / 2) < REACH && Math.abs(y - BOARD / 2) < REACH;
 
 /** What the player draws. Treat it as read-only: every edit builds a new one. */
 export interface Drawing {
@@ -23,6 +29,8 @@ export interface Drawing {
 export interface Design extends Drawing {
   name: string;
   seed: number;
+  /** Runs the deep rules even without a material that needs them. */
+  deep?: boolean;
 }
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -144,7 +152,9 @@ export interface ParticleSet {
   fuelCount: number;
 }
 
-export function buildParticles(board: Board, quality: Quality, seed: number): ParticleSet {
+/** With `layered`, each piece also carries its layer in bits 9 and 10 of its tag. */
+export function buildParticles(board: Board, quality: Quality, seed: number, layered = false): ParticleSet {
+  const layers = layered ? layersOf(board.cells) : null;
   const offsets = OFFSETS[quality];
   const filled = board.cells.reduce((n, id) => n + (id ? 1 : 0), 0);
   const count = filled * offsets.length;
@@ -164,7 +174,7 @@ export function buildParticles(board: Board, quality: Quality, seed: number): Pa
         data[o] = x + ox + (random() - 0.5) * 2 * jitter;
         data[o + 1] = y + oy + (random() - 0.5) * 2 * jitter;
         data[o + 8] = 1; // volume compared with rest; heat (9) and share burned (10) start at 0
-        tags[o + 11] = packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity);
+        tags[o + 11] = packTag(id, id === MAT.charge ? board.burnTime[i] : Infinity) | (layers ? layers[i] << 9 : 0);
         if (id === MAT.core) coreCount++;
         if (id === MAT.fuel) fuelCount++;
         o += FLOATS_PER_PARTICLE;

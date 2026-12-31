@@ -1,4 +1,5 @@
 import { N } from '../sim/shaders';
+import { MAT_SLOTS } from '../sim/materials';
 import { AIR, AIR_AT } from './air';
 
 /** Everything the picture depends on for one frame. The order matches `U` below. */
@@ -31,7 +32,7 @@ export const sparksWGSL = frame + /* wgsl */ `
 struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
 @group(0) @binding(0) var<uniform> U: Frame;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, ${MAT_SLOTS}>;
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 
 struct Out { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) light: vec3f }
@@ -62,6 +63,8 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   }
   // From id 8 up, burned means how far a piece has turned. Lanterns fill with light, and bells ring.
   if (id == 14u) { light += mats[id].g.xyz * p.burned * (1.1 + 0.3 * luck); }
+  // Coal, tar and tinder glow while they burn, unevenly, like embers.
+  if (id >= 26u && id <= 28u) { light += vec3f(1.3, 0.42, 0.09) * p.burned * (1.0 - p.burned) * (0.4 + 2.6 * luck * luck); }
   if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.2; }
   // Squeezed material that has not caught yet glows faintly in its own colour.
   light += mats[id].c.xyz * 0.05 * max(1.0 / p.volume - 1.6, 0.0);
@@ -142,12 +145,10 @@ fn noise(p: vec2f) -> f32 {
 fn groove(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }
 /** Height of the plate at a point, in cells from its middle. */
 fn height(p: vec2f) -> f32 {
-  let r = length(p);
   var h = 0.0;
-  // Eight bolted panels, two range rings and a lip near the edge.
+  // Bolted panels, each fifty cells wide.
   let panel = abs(fract(p / 50.0 + 0.5) - 0.5) * 50.0;
   h -= groove(min(panel.x, panel.y), 0.42);
-  h -= 0.6 * groove(r - 92.0, 0.35) + 0.4 * groove(r - 46.0, 0.25);
   let bolt = length(abs(fract(p / 50.0) - 0.5) * 50.0 - 21.0);
   h += 0.9 * (1.0 - smoothstep(1.0, 1.35, bolt)) - 0.5 * groove(bolt - 1.6, 0.3);
   return h + 0.10 * noise(p * vec2f(0.5, 7.0)) + 0.05 * noise(p * 5.0);
@@ -158,11 +159,12 @@ fn fs(in: Out) -> @location(0) vec4f {
   let e = 0.18;
   let h = height(p);
   let n = vec2f(height(p + vec2f(e, 0.0)) - h, height(p + vec2f(0.0, e)) - h) * 0.6;
-  let r = length(p);
-  // Painted marks: ticks around the outer ring and a cross in the middle.
-  let turn = atan2(p.y, p.x) / 6.2831853 * 72.0;
-  let long = select(2.0, 4.0, abs(fract(turn / 6.0 + 0.5) - 0.5) < 0.09);
-  let tick = groove((fract(turn + 0.5) - 0.5) * r * 0.0873, 0.28) * step(86.0 - long, r) * step(r, 86.0);
+  // Painted marks: a ruler along all four sides, longer every ten cells.
+  let q = abs(p);
+  let side = max(q.x, q.y);
+  let along = select(p.x, p.y, q.x > q.y);
+  let long = select(1.6, 3.2, abs(fract(along / 10.0 + 0.5) - 0.5) < 0.05);
+  let tick = groove((fract(along / 2.0 + 0.5) - 0.5) * 2.0, 0.22) * step(98.0 - long, side) * step(side, 98.0);
   let wear = 0.72 + 0.28 * noise(p * 0.09) - 0.22 * noise(p * 0.31 + 9.0) * noise(p * 1.7);
   let paint = tick * (0.55 + 0.45 * step(0.35, noise(p * 2.3)));
   let steel = wear * (0.55 + 0.45 * smoothstep(-1.0, -0.1, h));
