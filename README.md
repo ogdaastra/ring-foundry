@@ -34,7 +34,7 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 
 The shot tests, `campaign`, `hum` and `gpu`, run on Mesa's software graphics device on Linux (`sudo apt install mesa-vulkan-drivers`) and on the graphics card elsewhere. They remember each result in `test/_shots`, and only fire a design again when the simulation, the design or the driver has changed. Set `FRESH=1` to fire everything again.
 
-On GitHub every test has a machine to itself. When one takes more than about half a minute, split it in `.github/workflows/ci.yml`.
+On GitHub the tests are spread over about 20 machines, and take a little over a minute in all. A change to the simulation or the missions takes a few minutes, because every design is fired again.
 
 The page also has a **Speed check**. It fires the current design ten times on your own graphics card, then shows the timing and whether all ten matched.
 

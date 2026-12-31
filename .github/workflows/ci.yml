@@ -22,8 +22,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with: { path: dist }
-  # Each of these takes under half a minute on a machine to itself. When one grows past that, split it:
-  # most of the scripts take the names of the parts to run.
+  # Each of these takes 20 to 50 seconds on a machine to itself. When one takes longer, split it: most of
+  # the scripts take the names of the parts to run. GitHub starts 20 machines at once, and the rest wait.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 5
