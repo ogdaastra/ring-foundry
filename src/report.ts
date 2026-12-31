@@ -9,6 +9,11 @@ export interface Arrival {
   gap: number;
   /** Share of directions around the core that have charge in them. */
   cover: number;
+  /** When the burn first and last arrives. Both are Infinity if it never does. */
+  first: number;
+  last: number;
+  /** Arrival time by direction, clockwise from the right. Infinity where there is no charge, or it never burns. */
+  times: number[];
 }
 
 /** Looks outward from the middle of the core, or of the board if there is none. */
@@ -27,6 +32,7 @@ export function arrival({ cells, burnTime }: Board): Arrival {
   let first = Infinity;
   let last = 0;
   let hits = 0;
+  const times: number[] = new Array(180).fill(Infinity);
   for (let a = 0; a < 180; a++) {
     const dx = Math.cos((a / 90) * Math.PI);
     const dy = Math.sin((a / 90) * Math.PI);
@@ -37,12 +43,14 @@ export function arrival({ cells, burnTime }: Board): Arrival {
       const i = y * BOARD + x;
       if (cells[i] !== MAT.charge) continue;
       hits++;
+      times[a] = burnTime[i];
       first = Math.min(first, burnTime[i]);
       last = Math.max(last, burnTime[i]);
       break;
     }
   }
-  return { gap: first === Infinity ? Infinity : last - first, cover: hits / 180 };
+  if (first === Infinity) last = Infinity;
+  return { gap: first === Infinity ? Infinity : last - first, cover: hits / 180, first, last, times };
 }
 
 /** What became of the lanterns, bells and other pieces from the hum set. */

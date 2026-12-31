@@ -13,7 +13,9 @@
     "test:gpu": "node test/gpu.mjs",
     "test:drawing": "node test/drawing.mjs",
     "test:share": "node test/share.mjs",
-    "test:missions": "node test/missions.mjs"
+    "test:effects": "node test/effects.mjs",
+    "test:missions": "node test/missions.mjs",
+    "test:console": "node test/console.mjs"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.74",

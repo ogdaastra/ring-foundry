@@ -505,7 +505,7 @@ fn main() {
 `;
 
 export const drawParticlesWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -560,7 +560,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     out.colour = mix(base, hot * view.light, smoothstep(0.1, 0.55, warm));
   }
   out.glow = gas;
-  out.fade = 1.0 / pow(swell, 1.3);
+  out.fade = mix(1.0, 1.0 / (1.0 + 0.12 * max(p.volume - 1.0, 0.0)), view.thin) / pow(swell, 1.3);
   return out;
 }
 
@@ -574,7 +574,7 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const drawHazeWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(7) var<storage, read> phi: array<f32>;
 @group(0) @binding(11) var<uniform> view: View;
 
@@ -604,7 +604,7 @@ fn fs(in: Out) -> @location(0) vec4f {
 
 /** Crests of the hum are warm and troughs are cool, so overlapping rings show where they add up and where they cancel. */
 export const drawHumWGSL = common + /* wgsl */ `
-struct View { mode: f32, light: f32, zoom: f32, level: f32 }
+struct View { mode: f32, light: f32, zoom: f32, level: f32, back: f32, thin: f32 }
 @group(0) @binding(13) var<storage, read> hum: array<Hum>;
 @group(0) @binding(11) var<uniform> view: View;
 

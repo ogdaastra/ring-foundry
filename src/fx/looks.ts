@@ -62,7 +62,7 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   }
   // From id 8 up, burned means how far a piece has turned. Lanterns fill with light, and bells ring.
   if (id == 14u) { light += mats[id].g.xyz * p.burned * (1.1 + 0.3 * luck); }
-  if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.35; }
+  if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.2; }
   // Squeezed material that has not caught yet glows faintly in its own colour.
   light += mats[id].c.xyz * 0.05 * max(1.0 / p.volume - 1.6, 0.0);
   let speed = length(p.pv.zw);
@@ -83,7 +83,8 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
   out.at = vec4f(at.x, -at.y, 0.0, 1.0);
   out.uv = corner;
   // The same light spread over a longer streak is dimmer.
-  out.light = light * U.calm * size / (size + 0.45 * len) * min(4.0 / U.perCell, 2.0) / (1.0 + 0.35 * max(p.volume - 1.0, 0.0) / (p.volume + 6.0) * 6.0);
+  // Packed particles overlap, so each gives less. That keeps detail inside a bright core.
+  out.light = light * U.calm * clamp(p.volume, 0.3, 1.0) * 1.25 * size / (size + 0.45 * len) * min(4.0 / U.perCell, 2.0) / (1.0 + 0.35 * max(p.volume - 1.0, 0.0) / (p.volume + 6.0) * 6.0);
   return out;
 }
 
@@ -170,19 +171,19 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const shrinkWGSL = (first: boolean) => triangle + /* wgsl */ `
-@group(0) @binding(0) var from: texture_2d<f32>;
+@group(0) @binding(0) var picture: texture_2d<f32>;
 @group(0) @binding(1) var soft: sampler;
 @fragment
 fn fs(in: Out) -> @location(0) vec4f {
-  let e = 1.0 / vec2f(textureDimensions(from));
+  let e = 1.0 / vec2f(textureDimensions(picture));
   var sum = vec3f(0.0);
   var total = 0.0;
   for (var j = -1; j <= 1; j += 2) { for (var i = -1; i <= 1; i += 2) {
-    var c = max(textureSampleLevel(from, soft, in.uv + vec2f(f32(i), f32(j)) * e, 0.0).rgb, vec3f(0.0));
+    var c = max(textureSampleLevel(picture, soft, in.uv + vec2f(f32(i), f32(j)) * e, 0.0).rgb, vec3f(0.0));
     ${first ? `
     // Only light that is brighter than the paint around it spreads. Lone bright dots count for less, so they do not flicker.
     let top = max(c.r, max(c.g, c.b));
-    c = min(c * smoothstep(0.45, 1.3, top), vec3f(24.0));
+    c = min(c * smoothstep(0.75, 1.9, top), vec3f(24.0));
     let w = 1.0 / (1.0 + top);` : 'let w = 1.0;'}
     sum += c * w;
     total += w;
@@ -192,14 +193,14 @@ fn fs(in: Out) -> @location(0) vec4f {
 `;
 
 export const growWGSL = triangle + /* wgsl */ `
-@group(0) @binding(0) var from: texture_2d<f32>;
+@group(0) @binding(0) var picture: texture_2d<f32>;
 @group(0) @binding(1) var soft: sampler;
 @fragment
 fn fs(in: Out) -> @location(0) vec4f {
-  let e = 1.0 / vec2f(textureDimensions(from));
+  let e = 1.0 / vec2f(textureDimensions(picture));
   var sum = vec3f(0.0);
   for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) {
-    sum += textureSampleLevel(from, soft, in.uv + vec2f(f32(i), f32(j)) * e, 0.0).rgb * f32((2 - abs(i)) * (2 - abs(j)));
+    sum += textureSampleLevel(picture, soft, in.uv + vec2f(f32(i), f32(j)) * e, 0.0).rgb * f32((2 - abs(i)) * (2 - abs(j)));
   } }
   return vec4f(sum / 16.0, 0.0);
 }
@@ -241,9 +242,14 @@ fn smoothRead(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   return g0.y * (g0.x * read(t, a) + g1.x * read(t, vec2f(b.x, a.y))) + g1.y * (g0.x * read(t, vec2f(a.x, b.y)) + g1.x * read(t, b));
 }
 /** Leaves darker tones alone and rolls bright ones off towards white. */
-fn film(c: vec3f, top: f32) -> vec3f {
+fn film(light: vec3f, top: f32) -> vec3f {
+  let c = max(light, vec3f(0.0));
   let a = 0.5 * top;
-  return select(a + (top - a) * (1.0 - exp(-(c - a) / (top - a))), c, c < vec3f(a));
+  let peak = max(c.r, max(c.g, c.b));
+  let to = select(a + (top - a) * (1.0 - exp(-(peak - a) / (top - a))), peak, peak < a);
+  // Scaling keeps the colour, and rolling off each channel alone turns it white. Real film does some of both.
+  let each = select(a + (top - a) * (1.0 - exp(-(c - a) / (top - a))), c, c < vec3f(a));
+  return mix(c * to / max(peak, 1e-4), each, 0.8);
 }
 
 @fragment
@@ -294,11 +300,11 @@ fn fs(in: Out) -> @location(0) vec4f {
   let e = 0.03;
   let lean = vec2f(dot(read(wide, uv + vec2f(e, 0.0)).rgb - read(wide, uv - vec2f(e, 0.0)).rgb, vec3f(1.0)),
                    dot(read(wide, uv + vec2f(0.0, e)).rgb - read(wide, uv - vec2f(0.0, e)).rgb, vec3f(1.0)));
-  let from = lean / (length(lean) + 0.02);
+  let toward = lean / (length(lean) + 0.02);
   let steel = read(plate, (cell - ${N / 2}.0) / 256.0 + 0.5 + off);
   let slope = (steel.yz - 0.5) * 2.0;
-  let lamp = 0.105 * (1.0 - 0.55 * length(in.uv - 0.5)) * (1.0 + 2.2 * dot(slope, vec2f(0.5, 0.7)));
-  let lit = far * (1.0 + 5.0 * dot(slope, from) + steel.w * 0.4);
+  let lamp = 0.30 * (1.0 - 0.55 * length(in.uv - 0.5)) * (1.0 + 2.2 * dot(slope, vec2f(0.5, 0.7)));
+  let lit = 6.0 * far * (1.0 + 5.0 * dot(slope, toward) + steel.w * 0.4);
   let scour = clamp(d.w, 0.0, 1.0);
   var ground = (vec3f(0.80, 0.90, 1.0) * lamp + lit * 0.8) * steel.x * (1.0 - 0.38 * scour * (0.6 + 0.4 * noise(cell * 0.8)));
   // Heat soaked into the plate glows red after the fire has gone.
@@ -311,18 +317,18 @@ fn fs(in: Out) -> @location(0) vec4f {
   let shape = clamp(dot(rise / (1.0 + length(rise)), vec2f(0.55, 0.75)), -0.6, 0.6);
   let grain = 0.94 + 0.12 * hash(floor(cell * 3.0));
   let cold = clamp(1.0 - hot * 0.4, 0.0, 1.0) * c.a;
-  c = vec4f(c.rgb * mix(1.0, (1.0 + 0.55 * shape) * grain, cold) + far * c.a * 0.22, c.a);
+  c = vec4f(c.rgb * mix(1.0, 0.84 * (1.0 + 0.6 * shape) * grain, cold) + far * c.a * 0.22, c.a);
 
   var out = ground * (1.0 - clamp(c.a, 0.0, 1.0)) + c.rgb;
   // Smoke and dust hide what is under them and catch the light.
-  let curl = 0.55 + 0.9 * noise(cell * 0.35 + b.xy * 3.0) * noise(cell * 0.9 + 17.0) + 0.25 * noise(cell * 2.1);
-  let fog = 1.0 - exp(-(d.x * 0.22 + d.y * 0.30) * curl);
+  let curl = 0.5 + 0.75 * noise(cell * 0.11 + b.xy * 2.0) + 0.4 * noise(cell * 0.31 + 17.0) * noise(cell * 0.8) ;
+  let fog = 1.0 - exp(-(d.x * 0.5 + d.y * 0.75) * curl);
   let tint = mix(vec3f(0.62, 0.60, 0.58), vec3f(0.34, 0.30, 0.28), d.x / (d.x + d.y + 0.01));
-  out = mix(out, tint * (0.10 + far * 1.25), fog * (1.0 - 0.55 * clamp(c.a, 0.0, 1.0)));
+  out = mix(out, tint * (0.34 + far * 4.0), fog * (1.0 - 0.55 * clamp(c.a, 0.0, 1.0)));
   // Shock fronts catch the light as well.
   let edge = length(b.xy);
-  let ridge = edge * edge / (0.02 + edge * edge) * min(edge, 1.2);
-  out += (vec3f(0.55, 0.66, 0.78) * 0.16 + far * 0.7) * ridge * (0.55 + 0.45 * dot(sharp / (length(sharp) + 1e-3), vec2f(0.6, -0.8))) * U.air * (1.0 - 0.7 * solid);
+  let ridge = edge * edge / (0.004 + edge * edge) * (0.22 + min(edge, 1.0));
+  out += (vec3f(0.55, 0.66, 0.78) * 0.42 + far * 3.0) * ridge * (0.55 + 0.45 * dot(sharp / (length(sharp) + 1e-3), vec2f(0.6, -0.8))) * U.air * (1.0 - 0.7 * solid);
 
   out += read(glow, to).rgb * U.bloom;
   out *= U.exposure;

@@ -13,6 +13,10 @@
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #131c17; }
 @property --quiet { syntax: '<color>'; inherits: true; initial-value: #293830; }
 
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #6d1f0d; }
+@property --good { syntax: '<color>'; inherits: true; initial-value: #0f4a2b; }
+@property --bad { syntax: '<color>'; inherits: true; initial-value: #86190a; }
+
 :root {
   --red: #b52c1a;
   --lamp: #ffb547;
@@ -43,7 +47,7 @@ body {
   /** The old name for the accent. New code should say --accent, or --lamp for something lit. */
   --amber: var(--accent);
   color-scheme: light;
-  transition: --ground 0.7s, --panel 0.7s, --wall 0.7s, --edge 0.7s, --ink 0.7s, --quiet 0.7s;
+  transition: --ground 0.7s, --panel 0.7s, --wall 0.7s, --edge 0.7s, --ink 0.7s, --quiet 0.7s, --accent 0.7s, --good 0.7s, --bad 0.7s;
 }
 body[data-lights='off'] {
   --ground: #27332d;
@@ -92,7 +96,7 @@ h3 { font-size: 0.97rem; font-weight: 700; margin-top: 0.3rem; }
 .saved.failed { color: var(--bad); }
 
 /* Tools, mission card (when there is one), board, right bay. Only the bays scroll, never the page. */
-main { display: grid; grid-template-columns: 78px minmax(640px, 1fr) minmax(var(--bay), 430px); min-height: 0; gap: 2px; }
+main { display: grid; grid-template-columns: 78px minmax(664px, 1fr) minmax(var(--bay), max(430px, 26vw)); min-height: 0; gap: 2px; }
 main > section { padding: 0.75rem 0.95rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; min-height: 0; }
 main > section:not(.stage) { background: var(--ground); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; box-shadow: inset 0 1px 0 var(--shine); }
 
@@ -124,7 +128,7 @@ input { accent-color: #a8481c; }
 .tools button:hover:not(:disabled) { border-color: var(--edge); }
 .tools svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0.3rem; }
+.palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.3rem; }
 .palette button { display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.25rem; min-height: 34px; text-align: left; line-height: 1.1; }
 .palette canvas, .palette i { width: 26px; height: 26px; border-radius: 2px; flex: none; }
 .palette i { border: 1.5px dashed var(--quiet); }
@@ -175,8 +179,9 @@ dialog::backdrop { background: rgba(10, 16, 13, 0.7); }
 dialog.small { width: min(36rem, 94vw); }
 dialog.small p { color: var(--quiet); margin: 0.5rem 0; }
 dialog.small .row { flex-wrap: nowrap; gap: 0.5rem; }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1.2rem; margin: 0.8rem 0; }
-.fields label { min-height: 32px; }
+#settings { width: min(43rem, 94vw); }
+.fields { display: grid; grid-template-columns: 1fr 1.15fr; gap: 0.6rem 1.2rem; margin: 0.8rem 0; }
+.fields label { min-height: 32px; min-width: 0; }
 #settings > section { border-top: 2px solid var(--wall); padding-top: 0.6rem; margin-top: 0.8rem; }
 #settings h3 { margin: 0; }
 .invented { border-top: 2px solid var(--wall); padding-top: 0.6rem; }
