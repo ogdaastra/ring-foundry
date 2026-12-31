@@ -28,10 +28,10 @@ fn vs(@builtin(vertex_index) v: u32) -> Out {
 
 /** Hot, fast particles drawn again as light, stretched along the way they are moving. */
 export const sparksWGSL = frame + /* wgsl */ `
-struct Mat { a: vec4f, b: vec4f, c: vec4f }
+struct Mat { a: vec4f, b: vec4f, c: vec4f, d: vec4f, e: vec4f, f: vec4f, g: vec4f }
 struct Particle { pv: vec4f, C: vec4f, volume: f32, heat: f32, burned: f32, tag: u32 }
 @group(0) @binding(0) var<uniform> U: Frame;
-@group(0) @binding(1) var<uniform> mats: array<Mat, 8>;
+@group(0) @binding(1) var<uniform> mats: array<Mat, 16>;
 @group(0) @binding(2) var<storage, read> particles: array<Particle>;
 
 struct Out { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) light: vec3f }
@@ -60,6 +60,9 @@ fn vs(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> Out {
     let front = p.burned * (1.0 - p.burned) * 4.0;
     light += vec3f(1.25, 0.55, 0.16) * front * (0.35 + 0.9 * luck * luck) + vec3f(0.10, 0.03, 0.008) * p.heat * p.burned;
   }
+  // From id 8 up, burned means how far a piece has turned. Lanterns fill with light, and bells ring.
+  if (id == 14u) { light += mats[id].g.xyz * p.burned * (1.1 + 0.3 * luck); }
+  if (id == 10u) { light += mats[id].g.xyz * p.burned * 0.35; }
   // Squeezed material that has not caught yet glows faintly in its own colour.
   light += mats[id].c.xyz * 0.05 * max(1.0 / p.volume - 1.6, 0.0);
   let speed = length(p.pv.zw);
