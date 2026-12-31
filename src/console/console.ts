@@ -4,7 +4,7 @@ import { cue } from '../fx/sound';
 import type { Game } from '../game';
 import { arrival, type Arrival } from '../report';
 import { boardOf, type Design, type Quality } from '../sim/board';
-import { MAT } from '../sim/materials';
+import { CORES, FUELS, MAT, amountOf, hasCore } from '../sim/materials';
 import type { Reading } from '../sim/sim';
 import { ArrivalScope } from './arrival';
 import { Chart, INK, OTHER_INK } from './chart';
@@ -69,8 +69,6 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
   let push0: Arrival | null = null;
   let paper = 0;
 
-  const count = (design: Design, id: number) => design.cells.reduce((n, c) => n + +(c === id), 0);
-
   /** Puts up the dials, lamps and lanes that mean something for this design. */
   function lay({ cells }: Design) {
     $('dials').replaceChildren(...dialsFor(cells).map((c) => dials[c].el));
@@ -80,11 +78,11 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
 
   function look(design: Design) {
     lay(design);
-    restMeter.el.classList.toggle('unused', !design.cells.includes(MAT.core));
+    restMeter.el.classList.toggle('unused', !hasCore(design.cells));
     const board = boardOf(design);
     push0 = arrival(board);
     scope.show(push0);
-    locks.core.set(design.cells.includes(MAT.core) ? 'on' : 'off');
+    locks.core.set(hasCore(design.cells) ? 'on' : 'off');
     locks.charge.set(design.cells.includes(MAT.charge) ? 'on' : 'off');
     locks.sparks.set(board.burnTime.some((t) => t < Infinity) ? 'on' : 'off');
     locks.rest.set('off');
@@ -149,7 +147,7 @@ export function startConsole(game: Game, { score, detail }: ConsoleHooks) {
     grew = false;
     first = new Map();
     const { perCell } = detail();
-    amounts = { core: count(design, MAT.core) * perCell, fuel: count(design, MAT.fuel) * perCell };
+    amounts = { core: amountOf(CORES, design.cells) * perCell, fuel: amountOf(FUELS, design.cells) * perCell };
   });
   game.on('readings', (more) => {
     for (const r of more) {

@@ -4,7 +4,7 @@ A browser puzzle game about layered rings. You draw materials around a core, set
 
 It has 27 missions in six chapters, with a story, letters and citations. A new order comes every day, made without a server. There is a sandbox with a free drawing board, undo, autosave and links that share a design. There is also a 3D test range that replays each shot in the desert, and a museum to walk through.
 
-It has 39 materials. The newest 24 bend, crack, burn, grow, rust, carry current, pull and shine, and act on each other through invented rules described in [docs/deep.md](docs/deep.md).
+It has 51 materials. Twelve are cores and fuels that sleep until light, current, sound, warmth, damp or spores wake them. Another 24 bend, crack, burn, grow, rust, carry current, pull and shine, and act on each other through invented rules described in [docs/deep.md](docs/deep.md).
 
 **The materials and physics are invented.** Every number is unitless and tuned to make good puzzles. Nothing here describes a real material or device.
 
@@ -31,12 +31,13 @@ Firing needs a browser with WebGPU, such as a current Chrome, Edge or Safari on 
 | `npm run test:hum` | The wax, clay, bell, echo, lens, hush, lantern and lodestone rules. No browser or build needed. Add check names to run only those |
 | `npm run test:deep` | A promise for each of the 24 deep materials, such as glass shattering and salt carrying current once wet. No browser or build needed. Add check names to run only those |
 | `npm run test:console` | The countdown, dials, lamps, chart, typed report and shot log in Chrome. Build first |
+| `npm run test:wake` | What wakes each of the newer cores and fuels, and that they stay asleep without it. No browser or build needed. Add names to run only those |
 | `npm run test:effects` | Replays land on exactly the same particles, sounds follow the shot, and the replay bar and settings work. Build first. Add `even`, `bells`, `page` or `deep` to run only those parts |
 | `npm run test:rooms` | Visits the test range and the museum in Chrome after a real shot, with mouse and keyboard, and once without 3D. Build first. Add `range`, `views`, `museum`, `visits` or `glide` to run only those parts |
 | `npm run test:whole` | What only shows when the parts meet: the first visit, a small laptop screen, advice that fits the mission, the 3D rooms over a running shot, and the end of the story. Build first. Add `firstVisit`, `rooms` or `lastLetter` to run only those parts |
 | `npm run test:gpu` | Physics promises on real shots, such as repeats that match exactly. No browser or build needed |
 
-The shot tests, `campaign`, `hum`, `deep` and `gpu`, run on Mesa's software graphics device on Linux (`sudo apt install mesa-vulkan-drivers`) and on the graphics card elsewhere. They remember each result in `test/_shots`, and only fire a design again when the simulation, the design or the driver has changed. Set `FRESH=1` to fire everything again.
+The shot tests, `campaign`, `hum`, `deep`, `wake` and `gpu`, run on Mesa's software graphics device on Linux (`sudo apt install mesa-vulkan-drivers`) and on the graphics card elsewhere. They remember each result in `test/_shots`, and only fire a design again when the simulation, the design or the driver has changed. Set `FRESH=1` to fire everything again.
 
 On GitHub the tests are spread over about 20 machines, and take a little over a minute in all. A change to the simulation or the missions takes a few minutes, because every design is fired again.
 
