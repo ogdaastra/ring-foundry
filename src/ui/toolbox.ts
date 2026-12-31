@@ -1,7 +1,7 @@
 import type { Editor } from '../draw/editor';
 import { swatch } from '../draw/paint';
 import { STAMPS, type Stamp } from '../draw/shapes';
-import { CLOSED, HOLDING, SIZED, usesWidth, type Area, type Mirror, type Tool } from '../draw/strokes';
+import { CLOSED, HOLDING, usesWidth, type Area, type Mirror, type Tool } from '../draw/strokes';
 import { MAT, MATERIALS, MATERIAL_NAMES, type MaterialName } from '../sim/materials';
 
 const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }[] = [
@@ -10,12 +10,12 @@ const TOOLS: { id: Tool; label: string; key: string; icon: string; how: string }
   { id: 'brush', label: 'Brush', key: 'b', how: 'Drag to paint freehand.',
     icon: '<path d="M20 4 10.5 13.5M9 13c-3 0-3.5 2-3.5 4 0 1.5-1.5 2-1.5 2s7 1.5 7-3.5C11 14 10 13 9 13z"/>' },
   { id: 'line', label: 'Line', key: 'l', how: 'Drag from one end to the other.', icon: '<path d="M5 19 19 5"/>' },
-  { id: 'box', label: 'Box', key: 'x', how: 'Drag from corner to corner, or click to put down the size you see. The wheel changes it.', icon: '<path d="M4 6.5h16v11H4z"/>' },
+  { id: 'box', label: 'Box', key: 'x', how: 'Drag from one corner to the other.', icon: '<path d="M4 6.5h16v11H4z"/>' },
   { id: 'disc', label: 'Disc', key: 'd', how: 'Drag outward from the middle, or click to put down the size you see. The wheel changes it.',
     icon: '<circle cx="12" cy="12" r="8" fill="currentColor"/>' },
   { id: 'ring', label: 'Ring', key: 'r', how: 'Press where the ring starts and drag to where it ends. Rings always share the centre of the board. For a hollow circle anywhere else, use Disc with Hollow.',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/>' },
-  { id: 'stamp', label: 'Stamp', key: 't', how: 'Drag from the middle to where the top should be, or click to put down the one you see. The wheel resizes it.',
+  { id: 'stamp', label: 'Stamp', key: 't', how: 'Press at the middle and drag to where the top should point.',
     icon: '<path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.6l6.3-.8z"/>' },
   { id: 'wrap', label: 'Wrap', key: 'w', how: 'Press on the edge of a piece and drag outward to add a layer that follows its shape. Drag inward to change its skin.',
     icon: '<path d="M9 9h6v3h-3v3H9z" fill="currentColor"/><path d="M4 4h16v13h-3v3H4z"/>' },
@@ -178,7 +178,7 @@ export class Toolbox {
     else if (k === 'i') this.editor.pick();
     else if (k === '[' || k === ']') {
       const by = k === ']' ? 1 : -1;
-      if (SIZED.includes(settings.tool) && !settings.hollow) this.editor.resizeNext(by);
+      if (settings.tool === 'disc' && !settings.hollow) this.editor.resizeDisc(by);
       else this.editor.resizeBrush(by);
     }
     else if (k === 'm') { settings.mirror = (settings.mirror === 8 ? 1 : settings.mirror * 2) as Mirror; this.show(); }

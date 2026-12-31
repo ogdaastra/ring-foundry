@@ -95,12 +95,26 @@ try {
   check('which can then be removed', await count(8) === 0);
 
   // Cut part of a shape away.
-  const ghost = () => page.evaluate(() => { const c = document.getElementById('draft'); const g = c.getContext('2d'); const k = c.width / 200; return [...g.getImageData(Math.round(30 * k), Math.round(100 * k) + 5, 1, 1).data]; });
+  /** The picture between the crosshair at 70 left and the edge of a disc there. Read from a copy, so Chrome does not grumble. */
+  const ghost = () => page.evaluate(() => {
+    const from = document.getElementById('draft');
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const k = from.width / 200;
+    g.drawImage(from, -Math.round(26.3 * k), -Math.round(103.3 * k));
+    return [...g.getImageData(0, 0, 1, 1).data];
+  });
   await pick('Disc');
   await page.mouse.move(...await at([-70, 0]));
   await page.waitForTimeout(80);
   check('a disc shows before it is drawn', (await ghost())[3] > 100 && await file() === bob);
   await look('ghost');
+  for (const tool of ['Box', 'Stamp']) {
+    await pick(tool);
+    await page.mouse.move(...await at([-70, 0]));
+    await page.waitForTimeout(80);
+    check(`a ${tool.toLowerCase()} does not`, (await ghost())[3] < 100);
+  }
+  await pick('Disc');
   const none = await count(1);
   await pick('Core');
   await click([-72, 0]);

@@ -4,7 +4,7 @@ import { History } from './history';
 import { CellPainter, VIEW_START } from './paint';
 import { cornersOf, flipped, holds, liftAt, liftInside, middleOf, putDown, resized, same, toBoard, toPiece, type Piece } from './piece';
 import { edges, stampOutline } from './shapes';
-import { applyStroke, areaOutline, brushCentre, discCentre, discRadius, fromCentre, HOLDING, reflect, ringStart, SIZED, turned, usesWidth, WIDEST, wrapLayer, type Point, type Settings } from './strokes';
+import { applyStroke, areaOutline, brushCentre, discCentre, discRadius, fromCentre, HOLDING, reflect, ringStart, turned, usesWidth, WIDEST, wrapLayer, type Point, type Settings } from './strokes';
 
 const C = BOARD / 2;
 export const MAX_BRUSH = 30;
@@ -66,8 +66,8 @@ const STILL = 1.5;
 /** The drawing board: pointer and keyboard input, undo, and the picture on the canvas. */
 export class Editor {
   readonly settings: Settings = { tool: 'shape', material: MAT.core, size: 6, mirror: 1, onlyEmpty: false, snap: true, hollow: false, smooth: true, stamp: 'star', gap: 12, whole: true, area: 'loop' };
-  /** The sizes last drawn, which a click repeats and which show under the pointer before it. */
-  private last: { disc: number; box: Point; stamp: Point } = { disc: 10, box: [24, 16], stamp: [0, -14] };
+  /** Radius of the last disc, which a click repeats and which shows under the pointer before it. */
+  private lastDisc = 10;
   private ghost = new CellPainter();
   private g: CanvasRenderingContext2D;
   private painter = new CellPainter();
@@ -91,11 +91,11 @@ export class Editor {
     canvas.addEventListener('pointerleave', () => { if (!this.stroke && !this.byKeyboard) { this.pointer = null; this.redraw(); } });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => {
-      const sized = SIZED.includes(this.settings.tool);
-      if ((!sized && !usesWidth(this.settings)) || !e.deltaY || e.ctrlKey) return;
+      const disc = this.settings.tool === 'disc';
+      if ((!disc && !usesWidth(this.settings)) || !e.deltaY || e.ctrlKey) return;
       e.preventDefault();
       const by = e.deltaY < 0 ? 1 : -1;
-      if (sized) this.resizeNext(by);
+      if (disc) this.resizeDisc(by);
       else this.resizeBrush(by);
     }, { passive: false });
     canvas.addEventListener('keydown', (e) => this.key(e));
@@ -197,42 +197,17 @@ export class Editor {
     this.redraw();
   }
 
-  /** Makes the next disc, box or stamp larger or smaller. */
-  resizeNext(by: number) {
-    const { tool } = this.settings;
-    const { last } = this;
-    const keep = (v: number) => Math.max(2, Math.min(2 * REACH, v));
-    if (tool === 'disc') last.disc = Math.max(1, Math.min(REACH, last.disc + by));
-    else if (tool === 'box') last.box = [keep(last.box[0] + 2 * by), keep(last.box[1] + 2 * by)];
-    else {
-      const far = Math.hypot(...last.stamp);
-      const grown = Math.max(3, Math.min(REACH, far + by)) / far;
-      last.stamp = [last.stamp[0] * grown, last.stamp[1] * grown];
-    }
+  /** Makes the next disc larger or smaller. */
+  resizeDisc(by: number) {
+    this.lastDisc = Math.max(1, Math.min(REACH, this.lastDisc + by));
     if (this.stroke) this.preview();
     this.redraw();
   }
 
-  /** The drag that would draw a shape of the last size, with its middle at a point. */
+  /** The drag that would draw a disc of the last size around a point. */
   private repeat(at: Point): Point[] {
-    const { last } = this;
-    if (this.settings.tool === 'box') {
-      const [x, y] = [Math.round(at[0] - last.box[0] / 2) + 0.5, Math.round(at[1] - last.box[1] / 2) + 0.5];
-      return [[x, y], [x + last.box[0] - 1, y + last.box[1] - 1]];
-    }
     const [x, y] = discCentre(at, true);
-    return this.settings.tool === 'disc' ? [[x, y], [x + last.disc, y]] : [[x, y], [x + last.stamp[0], y + last.stamp[1]]];
-  }
-
-  private remember([from, to]: Point[]) {
-    const { tool } = this.settings;
-    if (tool === 'box') this.last.box = [0, 1].map((i) => Math.abs(Math.floor(from[i]) - Math.floor(to[i])) + 1) as Point;
-    const centre = discCentre(from, this.stroke!.snap);
-    if (tool === 'disc') this.last.disc = Math.max(1, discRadius(centre, to));
-    if (tool === 'stamp') {
-      const top = turned(centre, to, this.stroke!.snap);
-      this.last.stamp = [top[0] - centre[0], top[1] - centre[1]];
-    }
+    return [[x, y], [x + this.lastDisc, y]];
   }
 
   redraw() {
@@ -394,7 +369,7 @@ export class Editor {
   private preview() {
     const s = this.stroke!;
     const path = s.corners && !s.held && this.pointer ? [...s.path, this.pointer]
-      : SIZED.includes(this.settings.tool) && !s.moved ? this.repeat(s.path[0]) : s.path;
+      : this.settings.tool === 'disc' && !s.moved ? this.repeat(s.path[0]) : s.path;
     s.shown = applyStroke(this.drawing, path, this.marking(s));
   }
 
@@ -403,7 +378,7 @@ export class Editor {
     if (!s) return;
     // The line to the pointer was only a preview.
     if (s.corners) s.shown = applyStroke(this.drawing, s.path, this.marking(s));
-    if (s.moved) this.remember(s.path);
+    if (s.moved && this.settings.tool === 'disc') this.lastDisc = Math.max(1, discRadius(discCentre(s.path[0], s.snap), s.path[1]));
     this.stroke = null;
     this.commit(s.shown);
   }
@@ -537,7 +512,7 @@ export class Editor {
     if (this.enabled) this.drawCursor(k, ink, X);
   }
 
-  /** The cells a click would change, faintly, so a shape can be placed before it is drawn. */
+  /** The cells a click would change, faintly, so a disc can be placed before it is drawn. */
   private drawGhost(path: Point[]) {
     const { cells } = this.drawing;
     const next = applyStroke(this.drawing, path, { ...this.settings, snap: false }).cells;
@@ -584,10 +559,10 @@ export class Editor {
     }
     if (!pointer) return;
     const snap = stroke?.snap ?? true;
-    const sized = SIZED.includes(settings.tool);
-    const [from, to] = sized && !stroke?.moved ? this.repeat(stroke?.path[0] ?? pointer) : [stroke?.path[0] ?? pointer, pointer];
+    const disc = settings.tool === 'disc';
+    const [from, to] = disc && !stroke?.moved ? this.repeat(stroke?.path[0] ?? pointer) : [stroke?.path[0] ?? pointer, pointer];
     let label = '';
-    if (sized && !stroke) this.drawGhost([from, to]);
+    if (disc && !stroke) this.drawGhost([from, to]);
     const circle = (x: number, y: number, r: number) => { if (r > 0) outline(() => g.arc(X(x), X(y), r * k, 0, Math.PI * 2)); };
     const cross = ([x, y]: Point) => outline(() => {
       const d = 6 * ink;
@@ -611,7 +586,7 @@ export class Editor {
       const r = discRadius(centre, to);
       circle(...centre, r);
       label = `${r * 2} wide`;
-    } else if (settings.tool === 'box') {
+    } else if (settings.tool === 'box' && stroke) {
       const side = (i: 0 | 1) => [Math.floor(Math.min(from[i], to[i])), Math.floor(Math.max(from[i], to[i])) + 1];
       const [x0, x1] = side(0);
       const [y0, y1] = side(1);
@@ -624,9 +599,9 @@ export class Editor {
       if (stroke) label = `${Math.round(between(from, end))} long`;
     } else if (settings.tool === 'stamp') {
       const centre = discCentre(from, snap);
-      const top = stroke?.moved ? turned(centre, to, snap) : to;
+      const top = turned(centre, to, snap);
       cross(centre);
-      if (discRadius(centre, top) > 0) {
+      if (stroke && discRadius(centre, top) > 0) {
         follow(stampOutline(settings.stamp, centre, top), true);
         label = `${discRadius(centre, top) * 2} across`;
       }
