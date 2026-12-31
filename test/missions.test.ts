@@ -168,7 +168,8 @@ describe('orders', () => {
       expect(new Set(o.goals.map((g) => g.text)).size, String(n)).toBe(o.goals.length);
       expect(o.goals.length).toBeGreaterThan(2);
     }
-  });
+    // 250 whole boards take 2 to 5 seconds, depending on the machine.
+  }, 60_000);
   it('come out the same from the same number or day', () => {
     const terms = (o = orderById('order-1963')) => o?.goals.map((g) => g.text);
     expect(terms()).toEqual(terms(order(1963)));
