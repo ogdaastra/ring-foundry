@@ -36,8 +36,6 @@ export interface Settings {
 
 /** Tools that draw a closed shape, which can be hollow. */
 export const CLOSED: readonly Tool[] = ['shape', 'disc', 'box', 'stamp'];
-/** Tools that draw one shape at a size. A click without a drag puts down another of the last size. */
-export const SIZED: readonly Tool[] = ['disc', 'box', 'stamp'];
 /** Tools that pick things up instead of drawing. */
 export const HOLDING: readonly Tool[] = ['select', 'move'];
 export const usesWidth = (s: Settings) => s.tool === 'brush' || s.tool === 'line' || (s.hollow && CLOSED.includes(s.tool));
